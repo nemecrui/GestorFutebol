@@ -72,7 +72,7 @@ function _mcEvents(home,away,events,st){
 function mcInfoFromLive(st,r,motm){
   const home=st.home, away=st.away, ev=_mcEvents(home,away,r.events,st);
   let mo=null;
-  if(motm&&motm.p){ mo={name:motm.p.name,pos:motm.p.pos,short:motm.club?motm.club.short:"",g:motm.g||0,
+  if(motm&&motm.p){ mo={name:motm.p.name,pos:motm.p.pos,fem:!!motm.p.fem,short:motm.club?motm.club.short:"",g:motm.g||0,
     rt:(motm.side===st.userSide&&motm.p.lastRating!=null)?motm.p.lastRating:null}; }
   return {home,away,hg:r.hg,ag:r.ag,userSide:st.userSide||null,comp:st.compLabel||"",hadET:!!r.hadET,goals:ev.goals,reds:ev.reds,motm:mo};
 }
@@ -90,7 +90,7 @@ function mcInfoFromLast(){
       const g=gc[id]||0, rate=(side===L.userSide&&p.lastRating!=null)?(p.lastRating-6):0, conc=side==="H"?L.ag:L.hg;
       const gk=((typeof GROUP!=="undefined"&&GROUP[p.pos]==="GK")&&conc===0)?1.5:0;
       const sc=g*2.2+rate+(typeof ability==="function"?ability(p)/25:0)+gk;
-      if(sc>bs){ bs=sc; best={name:p.name,pos:p.pos,short:cl.short,g,rt:(side===L.userSide&&p.lastRating!=null)?p.lastRating:null}; } }); });
+      if(sc>bs){ bs=sc; best={name:p.name,pos:p.pos,fem:!!p.fem,short:cl.short,g,rt:(side===L.userSide&&p.lastRating!=null)?p.lastRating:null}; } }); });
   const comp=(L.dv?L.dv:"")+(L.wk?(L.dv?" · ":"")+"Jornada "+L.wk:"");
   return {home,away,hg:L.hg,ag:L.ag,userSide:L.userSide||null,comp,hadET:!!L.hadET,goals:ev.goals,reds:ev.reds,motm:best};
 }
@@ -141,7 +141,7 @@ async function buildMatchCard(info){
   // Homem do Jogo
   if(info.motm){ const m=info.motm;
     _mcRR(x,120,1030,S-240,150,24); x.fillStyle="rgba(242,194,0,.10)"; x.fill(); x.strokeStyle="rgba(242,194,0,.8)"; x.lineWidth=3; x.stroke();
-    x.fillStyle="#f2c200"; x.font="800 24px Arial"; _mcSpaced(x,"★ HOMEM DO JOGO ★",S/2,1070,4);
+    x.fillStyle="#f2c200"; x.font="800 24px Arial"; _mcSpaced(x,m.fem?"★ JOGADORA DO JOGO ★":"★ HOMEM DO JOGO ★",S/2,1070,4);
     x.fillStyle="#ffffff"; _mcFit(x,(m.name||"").toUpperCase(),760,54,"800"); x.fillText((m.name||"").toUpperCase(),S/2,1128);
     const det=[m.pos,m.short].concat(m.g?[m.g+" golo"+(m.g>1?"s":"")]:[]).concat(m.rt!=null?["nota "+m.rt]:[]).filter(Boolean).join("  ·  ");
     x.fillStyle="#cdd8ea"; x.font="700 26px Arial"; x.fillText(det,S/2,1166);
@@ -196,7 +196,7 @@ async function buildTOTWCard(t){
   });
   // jogador da jornada
   const b=t.xi.find(p=>p.pid===t.best);
-  if(b){ const cl=clubs[b.gid]; const txt="★  JOGADOR DA JORNADA: "+(b.name||"").toUpperCase()+(cl?" ("+cl.short+")":"")+"  ·  "+(Math.round(b.rt*10)/10).toFixed(1);
+  if(b){ const cl=clubs[b.gid]; const txt="★  "+(b.fem?"JOGADORA":"JOGADOR")+" DA JORNADA: "+(b.name||"").toUpperCase()+(cl?" ("+cl.short+")":"")+"  ·  "+(Math.round(b.rt*10)/10).toFixed(1);
     x.fillStyle="#f2c200"; _mcFit(x,txt,940,28,"800"); x.fillText(txt,S/2,1205); }
   _mcFooter(x,S,H);
   try{ return cv.toDataURL("image/png"); }catch(e){ return null; }

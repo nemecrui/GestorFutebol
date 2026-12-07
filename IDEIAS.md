@@ -53,6 +53,10 @@ Esforço: ⚡ rápido · 🔧 médio · 🏗️ maior · Estado: ⬜ por fazer �
 - ✅ ⚡ **Controlo de velocidade do jogo** (1×/2×/3× no jogo ao vivo) + **simular jornada** e **simular resto da época**.
 - ⬜ ⚡ **Modo "nomes genéricos"** (útil para a loja, pelo tema das marcas dos clubes).
 
+## Ferramentas (só no PC do Rui)
+- ✅ 🔧 **Editor de planteis** (`tools/editor-plantel.html`, fora do git) — escolher clube, colar lista (nome; posição; idade; escalão), escalões Estrela/Titular/Suplente/Reserva, **Distribuir notas** (o melhor 11 fica com a força do valor da equipa), nota alvo por jogador, atributos fixos à mão, aviso de nomes repetidos, marca "Equipa feminina". Grava o `plantel.js` (cópia em `plantel.js.bak`).
+- ✅ ⚡ **Equipas femininas** — `GAME_DATA.femininas` no plantel.js: suplentes/academia com nomes femininos, notícias no feminino (suspensa, multada, capitã), "Jogadora do Jogo/da Jornada", "Cartão de jogadora". O relato ao vivo continua no masculino.
+
 ## Divulgação & plataforma (fora do jogo)
 - ✅ Domínio próprio (gestorfutebol.pt) + instalação como app (PWA, ícone próprio).
 - ✅ Email @gestorfutebol.pt (receber + enviar) com SPF/DKIM/DMARC.

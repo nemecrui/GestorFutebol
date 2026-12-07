@@ -45,7 +45,7 @@ async function buildPlayerCardCanvas(p, club){
   // topo
   x.fillStyle="#f2c200"; x.font="800 26px Arial";
   x.save(); x.letterSpacing && (x.letterSpacing="4px");
-  x.fillText("★  CARTÃO DE JOGADOR  ★", S/2, 84); x.restore();
+  x.fillText(p.fem?"★  CARTÃO DE JOGADORA  ★":"★  CARTÃO DE JOGADOR  ★", S/2, 84); x.restore();
 
   // rating + posição (topo esq)
   x.textAlign="left";

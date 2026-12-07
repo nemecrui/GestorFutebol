@@ -96,6 +96,9 @@ const MENTAL={"Defensivo":{atk:0.85,def:1.15},"Equilibrado":{atk:1.0,def:1.0},"A
 /* ---------- nomes fictícios (portugueses) ---------- */
 const FIRST=["João","Rui","Nuno","Tomás","Diogo","Ivo","Marco","Rafael","Bruno","Hugo","Tiago","Miguel","André","Sérgio","Pedro","Luís","Vasco","Ricardo","Fábio","Dário","Gonçalo","Rúben","Gil","Duarte","José","Paulo","Hélder","Bernardo","Joel","Ivan","Artur","Cláudio","David","Filipe","Gustavo","Hélio","Jorge","Leandro","Márcio","Nélson","Válter","António","Lucas","César","Jorge","Manuel","Mário","Marco","Cláudio","Joca","Henrique","Pietro","Juan","Vicente","Vasco","Chico","Francisco","Nel","Manu","Duarte","Domingos","Mingos","Renato","Sandro","Sílvio","Humberto","Afonso","Tadeu","Adão"];
 const LAST=["Silva","Moreira","Costa","Fernandes","Gonçalves","Oliveira","Rodrigues","Pereira","Machado","Carvalho","Sousa","Martins","Ferreira","Ribeiro","Barbosa","Pinto","Lopes","Cardoso","Antunes","Cunha","Marques","Vieira","Faria","Nogueira","Azevedo","Teixeira","Gomes","Correia","Alves","Matos","Torres","Braga","Peixoto","Sampaio","Rocha","Dias","Cruz","Freitas","Vilela","Amorim","Guimarães","Loureiro","Xavier","Ferreira","Caldas","Rei","Lisboa","Macedo","Vilaça","Magalhães"];
+const FIRST_F=["Ana","Beatriz","Carolina","Catarina","Daniela","Diana","Inês","Joana","Mariana","Marta","Sofia","Rita","Sara","Raquel","Patrícia","Andreia","Cláudia","Vanessa","Tânia","Jéssica","Soraia","Bruna","Filipa","Leonor","Matilde","Margarida","Francisca","Laura","Lara","Bianca","Mafalda","Teresa","Helena","Sílvia","Susana","Liliana","Cátia","Débora","Íris","Mónica","Alexandra","Vera","Ângela","Rafaela","Tatiana"];   // nomes para clubes femininos
+function isFemClubName(n){ return !!(n&&typeof CFG!=="undefined"&&CFG.femininas&&CFG.femininas.indexOf(n)>=0); }   // GAME_DATA.femininas (plantel.js)
+function _gx(p,m,f){ return (p&&p.fem)?f:m; }                                     // texto no masculino/feminino conforme a jogadora
 
 /* ---------- clubes reais (cores provisórias) ---------- */
 const CLUBS=[
@@ -219,7 +222,7 @@ function chemFactor(){ const c=(typeof G!=="undefined"&&G&&G.chem!=null)?G.chem:
 function effAt(p,pos){return Math.round(roleRating(p,pos)*fam(p.pos,pos)*formMult(p));}  // nota efetiva num slot (com forma)
 
 /* ---------- geração de jogadores ---------- */
-function makePlayer(pos,level,seed){
+function makePlayer(pos,level,seed,fem){
   const R=(seed!=null)?_seededRng(seed):Math.random;
   const _rn=(a,b)=>a+R()*(b-a);
   const _rint=(a,b)=>Math.floor(_rn(a,b+1));
@@ -237,9 +240,10 @@ function makePlayer(pos,level,seed){
   const abil=roleRatingAttrs(a,pos);
   const potential=clamp(abil+(age<23?_rint(3,14):_rint(-2,4)),abil,99);
   const value=Math.max(0.03,Math.round(Math.pow(abil/60,3.4)*0.16*(age<30?1:0.6)*100)/100);
-  const nm=(seed!=null)?(_pk(FIRST)+" "+_pk(LAST)):randName();
+  const nm=(seed!=null)?(_pk(fem?FIRST_F:FIRST)+" "+_pk(LAST)):(fem?(pick(FIRST_F)+" "+pick(LAST)):randName());
   const p={id:PID++, name:nm, pos, attrs:a, altura, age, potential,
     value, contractYears:_rint(1,4), energy:100, injuredWeeks:0, transferListed:false, form:0, morale:clamp(65+_rint(-5,10),0,100), trainFocus:"Equilibrado", goals:0, apps:0, yc:0, rc:0, banMatches:0, ycBanned:0, wage:0};
+  if(fem)p.fem=true;
   assignTraits(p);
   p.wage=wageFor(p); return p;
 }
@@ -261,6 +265,7 @@ function assignTraits(p){
 function hasTrait(p,k){ return !!(p&&p.traits&&p.traits.indexOf(k)>=0); }
 function traitLabels(p){ return ((p&&p.traits)||[]).map(k=>TRAITS[k]?TRAITS[k]:{lbl:k,ic:"•"}); }
 function ensureTraits(){ const apply=arr=>(arr||[]).forEach(p=>{ if(p&&!p.traits)assignTraits(p); });
+  (G.divisions||[]).forEach(d=>d.clubs.forEach(c=>{ if(isFemClubName(c.name))(c.squad||[]).forEach(p=>{ if(p)p.fem=true; }); }));
   (G.divisions||[]).forEach(d=>d.clubs.forEach(c=>apply(c.squad)));
   if(G.academy)apply(G.academy.youth); apply(G.freeAgents);
   (G.loans||[]).forEach(L=>{ if(L&&L.player&&!L.player.traits)assignTraits(L.player); });
@@ -268,7 +273,7 @@ function ensureTraits(){ const apply=arr=>(arr||[]).forEach(p=>{ if(p&&!p.traits
 function makeSquad(level,clubName){ return SQUAD_TEMPLATE.map((pos,i)=>{
   if(clubName==null)return makePlayer(pos, level+rnd(-1.5,2));
   const lv=level+(_seededRng(_hash32(clubName+"@L"+i))()*3.5-1.5);
-  return makePlayer(pos, lv, _hash32(clubName+"@"+i));
+  return makePlayer(pos, lv, _hash32(clubName+"@"+i), isFemClubName(clubName));
 }); }
 function applyRosterEntry(p,r){                 // aplica overrides opcionais de um jogador definido à mão
   if(r.idade!=null)p.age=clamp(Math.round(r.idade),15,42);
@@ -283,11 +288,11 @@ function applyRosterEntry(p,r){                 // aplica overrides opcionais de
   return p;
 }
 function makeSquadFromRoster(roster,level,clubName){
-  const sd=(clubName==null)?(()=>null):(key=>_hash32(clubName+"|"+key));
-  const squad=roster.map((r,i)=>{const p=makePlayer(r.p, r.nivel!=null?clamp(r.nivel,1,20):level, sd(r.n+"|"+r.p+"|"+i)); p.name=r.n; p.real=true; return applyRosterEntry(p,r);});
-  let gk=squad.filter(p=>p.pos==="GR").length, gi=0; while(gk<3){ squad.push(makePlayer("GR",level, sd("gk"+gi))); gk++; gi++; }
+  const sd=(clubName==null)?(()=>null):(key=>_hash32(clubName+"|"+key)), fem=isFemClubName(clubName);
+  const squad=roster.map((r,i)=>{const p=makePlayer(r.p, r.nivel!=null?clamp(r.nivel,1,20):level, sd(r.n+"|"+r.p+"|"+i), fem); p.name=r.n; p.real=true; return applyRosterEntry(p,r);});
+  let gk=squad.filter(p=>p.pos==="GR").length, gi=0; while(gk<3){ squad.push(makePlayer("GR",level, sd("gk"+gi), fem)); gk++; gi++; }
   const fillPos=["DC","LD","LE","DC","MC","MDC","MC","ME","MD","MO","PL","ED","EE","PL","DC","MC","PL","LE","LD","DC","MC","MO"];
-  let fi=0; while(squad.length<27){ squad.push(makePlayer(fillPos[fi%fillPos.length],level, sd("fill"+fi))); fi++; }
+  let fi=0; while(squad.length<27){ squad.push(makePlayer(fillPos[fi%fillPos.length],level, sd("fill"+fi), fem)); fi++; }
   return squad;
 }
 function clubFromDef(d,id){
@@ -524,14 +529,14 @@ function captainMoodConsequences(M,cap,c){
   if(M.discontent>=30 && !M.warned){ M.warned=true;
     cap.morale=clamp((cap.morale==null?70:cap.morale)-6,0,100);
     c.squad.filter(p=>p.id!==cap.id&&p.morale!=null).sort((a,b)=>ability(b)-ability(a)).slice(0,5).forEach(p=>p.morale=clamp(p.morale-3,0,100));
-    addNews("🧢 O balneário está incomodado com o pouco uso do capitão "+cap.name+" — a moral ressente-se.");
+    addNews("🧢 O balneário está incomodado com o pouco uso d"+_gx(cap,"o capitão ","a capitã ")+cap.name+" — a moral ressente-se.");
   }
   if(M.discontent>=55 && !M.met && !(G.capMeeting&&G.capMeeting.active)){ M.met=true;
     G.capMeeting={active:true, name:cap.name};
-    addNews("📋 A direção convocou-te para falar sobre o capitão "+cap.name+".");
+    addNews("📋 A direção convocou-te para falar sobre "+_gx(cap,"o capitão ","a capitã ")+cap.name+".");
   }
   if(M.discontent>=80 && !M.protest && Math.random()<0.6){ M.protest=true;
-    addNews("✊ O balneário ameaça protestar no próximo jogo por causa do capitão "+cap.name+".");
+    addNews("✊ O balneário ameaça protestar no próximo jogo por causa d"+_gx(cap,"o capitão ","a capitã ")+cap.name+".");
   }
 }
 function resolveCaptainMeeting(choice){
@@ -572,7 +577,7 @@ function resolveDiscipline(choice){
     addNews("🚫 Suspendeste "+D.name+" do próximo jogo por indisciplina.");
   } else if(choice==="multa"){
     setMor(p,-6); teamMoraleDelta(c,1,D.pid);
-    addNews("💶 "+D.name+" foi multado: "+D.multa+".");
+    addNews("💶 "+D.name+" foi "+_gx(p,"multado","multada")+": "+D.multa+".");
   } else if(choice==="moral"){
     setMor(p,-3);
     addNews("🗣️ Repreendeste "+D.name+" em privado.");
@@ -864,7 +869,7 @@ function applyMatchSuspensions(club, events){
   club.squad.forEach(p=>{ const th=Math.floor((p.yc||0)/5), prev=(p.ycBanned||0);     // 5 amarelos → 1 jogo
     if(th>prev){ const add=th-prev; p.banMatches=(p.banMatches||0)+add; p.ycBanned=th; if(!newBans.find(b=>b.p===p))newBans.push({p,reason:(th*5)+" amarelos acumulados",games:add}); } });
   club.susp=club.squad.filter(p=>(p.banMatches||0)>0).map(p=>p.id);
-  if(mine)newBans.forEach(b=>addNews("🟥 "+b.p.name+" suspenso "+b.games+" jogo"+(b.games>1?"s":"")+" ("+b.reason+")."));
+  if(mine)newBans.forEach(b=>addNews("🟥 "+b.p.name+" "+_gx(b.p,"suspenso","suspensa")+" "+b.games+" jogo"+(b.games>1?"s":"")+" ("+b.reason+")."));
 }
 /* ---------- simulação AO VIVO (jogo animado com substituições/tática) ---------- */
 function createLive(home,away,hLine,aLine,cfg){
@@ -1071,7 +1076,7 @@ function buildTOTW(d,matches,week){
     const mine=(cl===my);
     ln.forEach(id=>{ const p=cl.squad.find(x=>x.id===id); if(!p)return;
       const t=_totwRate(p,side,m.r), rt=(mine&&p.lastRating!=null)?p.lastRating:t.rt;
-      pool.push({pid:p.id,gid:cl.gid,name:p.name,pos:p.pos,grp:GROUP[p.pos]||"MID",rt,g:t.g,ab:ability(p),mine,real:!!p.real}); }); }); });
+      pool.push({pid:p.id,gid:cl.gid,name:p.name,pos:p.pos,grp:GROUP[p.pos]||"MID",rt,g:t.g,ab:ability(p),mine,real:!!p.real,fem:!!p.fem}); }); }); });
   if(pool.length<11)return;
   const sorter=(a,b)=>(b.rt-a.rt)||(b.g-a.g)||(b.ab-a.ab);
   const need={GK:1,DEF:4,MID:3,ATT:3}, used=new Set(), xi=[];
@@ -1084,14 +1089,14 @@ function buildTOTW(d,matches,week){
   ["DEF","MID","ATT"].forEach(gp=>{ const arr=xi.filter(x=>x.slot===gp).sort((a,b)=>{ const sa=_TOTW_SIDE[a.pos]!=null?_TOTW_SIDE[a.pos]:1, sb=_TOTW_SIDE[b.pos]!=null?_TOTW_SIDE[b.pos]:1; return sa-sb; }); arr.forEach((x,i)=>x.ord=i); });
   const best=xi.slice().sort(sorter)[0];
   d.totw={season:G.season, week, div:d.name, best:best?best.pid:null,
-    xi:xi.map(x=>({pid:x.pid,gid:x.gid,name:x.name,pos:x.pos,slot:x.slot,ord:x.ord||0,rt:x.rt,g:x.g,mine:x.mine}))};
+    xi:xi.map(x=>({pid:x.pid,gid:x.gid,name:x.name,pos:x.pos,slot:x.slot,ord:x.ord||0,rt:x.rt,g:x.g,mine:x.mine,fem:x.fem}))};
   const mineIn=xi.filter(x=>x.mine);
   mineIn.forEach(x=>{ const p=my&&my.squad.find(q=>q.id===x.pid); if(p)p.morale=clamp((p.morale==null?70:p.morale)+2,0,100); });
   const quiet=(typeof SIM!=="undefined"&&SIM);
   if(!quiet&&mineIn.length&&typeof addNews==="function"){
     const nm=mineIn.map(x=>x.name.split(" ").slice(-1)[0]);
     const lst=nm.length>1?nm.slice(0,-1).join(", ")+" e "+nm[nm.length-1]:nm[0];
-    addNews("📋 11 da Jornada "+week+": "+lst+(mineIn.length>1?" estão":" está")+" na equipa da semana!"+(best&&best.mine?" ⭐ "+best.name+" é o Jogador da Jornada.":""));
+    addNews("📋 11 da Jornada "+week+": "+lst+(mineIn.length>1?" estão":" está")+" na equipa da semana!"+(best&&best.mine?" ⭐ "+best.name+(best.fem?" é a Jogadora da Jornada.":" é o Jogador da Jornada."):""));
   }
 }
 let SIM=false; function setSim(v){ SIM=!!v; }   // durante a simulação, não geramos perguntas/pedidos/conferências
@@ -1707,7 +1712,7 @@ function rejectOffer(i){
 function ensureAcademy(){ if(!G.academy)G.academy={level:1,focus:"Equilibrado",youth:[]}; return G.academy; }
 function makeYouth(level){
   const pos=(Math.random()<0.10)?"GR":pick(POSITIONS.filter(p=>p!=="GR"));
-  const p=makePlayer(pos, clamp(level+ri(-1,1),4,12));
+  const p=makePlayer(pos, clamp(level+ri(-1,1),4,12), null, (typeof me==="function"&&me()&&isFemClubName(me().name)));
   p.age=ri(15,18);
   const cur=roleRatingAttrs(p.attrs,p.pos);
   p.potential=clamp(cur+ri(6,13)+(level-1)*3, cur, 99);
@@ -1737,7 +1742,7 @@ function developYouth(){ const A=ensureAcademy(); const kept=[];
   A.youth.forEach(p=>{
     const times=A.level+(p.onLoan?2:0);
     for(let t=0;t<times;t++)developPlayer(p, p.onLoan?20:8, true, A.focus);
-    if(p.onLoan){ addNews("Empréstimo: "+p.name+" regressou mais evoluído."); p.onLoan=false; }
+    if(p.onLoan){ addNews("Empréstimo: "+p.name+" regressou mais "+_gx(p,"evoluído","evoluída")+"."); p.onLoan=false; }
     p.age++;
     if(p.age>=20){ addNews("Formação: "+p.name+" deixou a academia (idade)."); } else kept.push(p);
   });
@@ -1869,7 +1874,7 @@ function updateMorale(club,playedIds,gf,ga,derby){
     else d-=2;                                                                      // ficar de fora corrói (estável se a equipa vence)
     if(p.promise&&p.promise.active&&G.week>=p.promise.until){                        // avaliar promessa de minutos
       const got=(p.apps||0)-(p.promise.apps0||0);
-      if(got>=3){ d+=8; addNews(p.name+" está satisfeito: cumpriste a promessa de minutos."); }
+      if(got>=3){ d+=8; addNews(p.name+" está "+_gx(p,"satisfeito","satisfeita")+": cumpriste a promessa de minutos."); }
       else { d-=25; addNews(p.name+" sente-se enganado — prometeste minutos que não deste."); }
       p.promise.active=false;
     }

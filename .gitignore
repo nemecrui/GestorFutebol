@@ -1,1 +1,4 @@
 *.bak
+
+# ferramentas locais (editor de planteis) — não vão para o site
+tools/
