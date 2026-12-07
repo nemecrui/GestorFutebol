@@ -51,6 +51,33 @@ GAME_DATA.rosters = {
     {n:"Danilo Azevedo", p:"PL", idade:22, esc:"T", nivel:16},
     {n:"Alexandre Pinto", p:"PL", idade:20, esc:"T", nivel:16}
   ],
+  "AD Oliveirense": [
+    {n:"Diogo Martins", p:"GR", idade:19, esc:"R", nivel:14},
+    {n:"Marco Ferreira", p:"GR", idade:24, esc:"S", nivel:15},
+    {n:"Rafa", p:"GR", idade:36, esc:"T", nivel:17},
+    {n:"José Soares", p:"LD", idade:20, esc:"T", nivel:17},
+    {n:"Lucas Pereira", p:"LD", idade:26, esc:"S", nivel:15},
+    {n:"Gil Castro", p:"DC", idade:34, esc:"T", nivel:16},
+    {n:"Miguel Orlando", p:"DC", idade:29, esc:"T", nivel:16},
+    {n:"Rui Costa", p:"DC", idade:35, esc:"S", nivel:14},
+    {n:"João Barros", p:"LE", idade:29, esc:"T", nivel:16},
+    {n:"Talocha", p:"LE", idade:37, esc:"T", nivel:16},
+    {n:"Joshua Gallagher", p:"LE", idade:18, esc:"R", nivel:13},
+    {n:"Nuno Ferreira", p:"MD", idade:30, esc:"T", nivel:16},
+    {n:"Bruno Barbosa", p:"MDC", idade:35, esc:"S", nivel:14},
+    {n:"João Araújo", p:"MDC", idade:19, esc:"R", nivel:13},
+    {n:"Francisco Duarte", p:"MC", idade:19, esc:"R", nivel:13},
+    {n:"Renato Silva", p:"ME", idade:24, esc:"T", nivel:16},
+    {n:"Rui Jorge", p:"MO", idade:31, esc:"S", nivel:14},
+    {n:"Diogo Júnior", p:"MO", idade:29, esc:"T", nivel:16},
+    {n:"João Pinto", p:"MO", idade:23, esc:"S", nivel:14},
+    {n:"Vitó", p:"ME", idade:27, esc:"S", nivel:14},
+    {n:"Paulo Pinto", p:"PL", idade:26, esc:"T", nivel:16},
+    {n:"Nuno Silva", p:"ED", idade:28, esc:"S", nivel:14},
+    {n:"Paulinho", p:"EE", idade:29, esc:"S", nivel:14},
+    {n:"Kuku Fidelis", p:"EE", idade:27, esc:"E", nivel:18},
+    {n:"Pedrinho", p:"EE", idade:29, esc:"S", nivel:14}
+  ],
   "CD Maximinense": [
     {n:"Marcos Ferreira", p:"GR", idade:39, altura:180, esc:"T", nivel:12, attrs:{pas:20, des:20, pos:20, vel:20, res:20, for:20, rea:20, gr:20}}
   ],
