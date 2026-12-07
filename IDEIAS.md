@@ -88,8 +88,8 @@ Ideias para dar mais imagem e diversão ao jogo (tudo viável no PWA, SVG/Canvas
 - ⬜ 🔧 **Sala de troféus / vitrine** — vitrine visual que enche com taças, medalhas e subidas, com brilho.
 
 **Gráficos que também divulgam**
-- ⬜ 🔧 **Cartão de fim de jogo partilhável** — resultado, marcadores, Homem do Jogo e emblema, pronto a partilhar (gera marketing automático).
-- ⬜ 🔧 **11 da Jornada** — gráfico automático da equipa da semana após cada ronda, partilhável.
+- ✅ 🔧 **Cartão de fim de jogo partilhável** — imagem 4:5 com emblemas, resultado (vitória/empate/derrota do teu ponto de vista), marcadores com minuto, expulsões e Homem do Jogo. No relatório do jogo (📸 Partilhar resultado) e em Início → Última jornada (serve também para quem usa Simular). `matchcards.js`.
+- ✅ 🔧 **11 da Jornada** — equipa da semana (4-3-3) da tua divisão calculada a cada jornada (notas reais para os teus, mesma fórmula para os outros), Jogador da Jornada, imagem 4:5 partilhável em Início → Última jornada. Jogadores teus no 11: notícia + moral +2.
 - ✅ 🔧 **Capa de jornal** — primeira página de jornal gerada em canvas e partilhável, **só jornais fictícios** (Tribuna Minhota / Bola do Ave) por agora. Aparece após o jogo nos **grandes momentos** (dérbi ganho, goleada/vitória gorda), nos **momentos menos bons** (derrota pesada, **série de jogos sem vencer** — novo contador `G.streakNoWin`) e **aleatoriamente** (~8%) nalguns jogos. Manchete, entrada, citação do treinador, emblemas e resultado adaptados ao momento. Surge tanto no jogo ao vivo (a seguir ao relatório) como após **Simular**. _Órgãos reais só com autorização, no futuro._
 
 **Ordem sugerida:** 1) Mini-campo animado · 2) Cartão de fim de jogo partilhável · 3) Cromos/álbum (maior projeto, maior retenção).

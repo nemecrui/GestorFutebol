@@ -241,6 +241,17 @@ const GAME_DATA = {
 		{n:"José Silva", p:"MD", idade:20},
 		{n:"Danilo Azevedo", p:"PL", idade:22},
 		{n:"Alexandre Pinto", p:"PL", idade:20}
+	],
+	"Os Regadinhas": [
+		{n:"Jéssica", p:"GR", idade:18},
+		{n:"Barbosa", p:"LD", idade:18},
+		{n:"Catarina", p:"LE", idade:18},
+		{n:"Mikas", p:"DC", idade:18},
+		{n:"Soraia", p:"DC", idade:18},
+		{n:"Soraia", p:"MC", idade:18},
+		{n:"Clea", p:"MC", idade:18},
+		{n:"Bibas", p:"MD", idade:18},
+		{n:"Clarinha", p:"PL", idade:18}
 	]
   },
 
@@ -273,7 +284,8 @@ const GAME_DATA = {
 	"FC Roriz": "crests/FC_Roriz.png",
 	"Antas FC": "crests/Antas_FC.png",
 	"ATL Cabeceirense": "crests/ATL_Cabeceirense.png",
-	"AD Esposende": "crests/AD_Esposende.png"
+	"AD Esposende": "crests/AD_Esposende.png",
+	"Os Regadinhas": "crests/Os_Regadinhas.png"
   },
 
   /* ---- TREINADORES (nome do treinador e adjuntos por clube) ----
@@ -346,6 +358,7 @@ const GAME_DATA = {
   campos: {
     // "GD Gemeos": "pelado",
     // "FC Prazins Corvite": "relva_gasta"
+	"Os Regadinhas": "pelado"
   },
 
   /* ---- ADICIONAR clubes novos a uma divisão ----

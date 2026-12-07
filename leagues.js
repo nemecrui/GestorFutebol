@@ -171,7 +171,9 @@ const LEAGUES = [
     {n:"GD Ferreiros",s:"FER",str:42,c1:"#c1121f",c2:"#ffffff"},
     {n:"AD Palmeira",s:"PLM",str:41,c1:"#15803d",c2:"#ffffff"},
     {n:"GDR Semelhe",s:"SEM",str:39,c1:"#111111",c2:"#c1121f"},
-    {n:"GD Pousada",s:"POS",str:41,c1:"#f2c200",c2:"#111111"}
+    {n:"GD Pousada",s:"POS",str:41,c1:"#f2c200",c2:"#111111"},
+	{n:"Os Regadinhas",s:"REG",str:41,c1:"#00008b",c2:"#ffffff"},
+	{n:"Os Maikes FC Fraião",s:"FCF",str:41,c1:"#ffffff",c2:"#000000"}
    ]},
   ]},
 ];

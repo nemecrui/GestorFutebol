@@ -622,7 +622,7 @@ function viewHome(){
   if(d.results.length){
     const last=d.results[d.results.length-1];
     h+=`<div class="card"><h2>Última jornada</h2>`+last.map(r=>{const H=myClubs()[r.h],A=myClubs()[r.a],mine=(r.h===G.myId||r.a===G.myId);
-      return `<div class="fx" style="${mine?'border-color:var(--accent)':''}"><div class="t">${clubTagFull(H)}</div><div class="sc">${r.hg} - ${r.ag}</div><div class="t a">${clubTagFull(A)}</div></div>`;}).join("")+`</div>`;
+      return `<div class="fx" style="${mine?'border-color:var(--accent)':''}"><div class="t">${clubTagFull(H)}</div><div class="sc">${r.hg} - ${r.ag}</div><div class="t a">${clubTagFull(A)}</div></div>`;}).join("")+(((typeof openLastMatchCard==="function")&&(G._lastUserMatch||((typeof hasTOTW==="function")&&hasTOTW())))?`<div class="row" style="gap:8px;margin-top:10px">${G._lastUserMatch?`<button class="btn sec small" id="btnMatchCard" style="flex:1">📸 Cartão do jogo</button>`:""}${(typeof hasTOTW==="function"&&hasTOTW())?`<button class="btn sec small" id="btnTotw" style="flex:1">📋 11 da Jornada</button>`:""}</div>`:"")+`</div>`;
   }
   h+=`<div class="card"><h2>Notícias</h2>${(G.news||[]).slice(0,5).map(n=>`<div class="ev">${n.t}</div>`).join("")||'<div class="muted">Sem notícias.</div>'}</div>`;
   h+=`<div class="card" style="border-color:var(--accent);display:flex;gap:10px;align-items:center">
@@ -1408,6 +1408,7 @@ function showPostMatch(st, r, onClose){
   mo.querySelector("#pmrOk").onclick=done; mo.onclick=e=>{if(e.target===mo)done();};
   const bsh=mo.querySelector("#pmrShare");
   if(bsh)bsh.onclick=()=>{
+    if(typeof openMatchCard==="function"&&typeof mcInfoFromLive==="function"){ try{ openMatchCard(mcInfoFromLive(st,r,motm)); return; }catch(e){} }
     const uGF=userSide==="H"?r.hg:r.ag, uGA=userSide==="H"?r.ag:r.hg;
     const word=uGF>uGA?(uGF-uGA>=3?"GOLEADA!":"VITÓRIA!"):uGF<uGA?"DERROTA":"EMPATE";
     const us={}; (r.events||[]).forEach(e=>{ if(e.type==="goal"&&e.side===userSide&&e.gtype!=="own"&&e.scorer)us[e.scorer]=(us[e.scorer]||0)+1; });
@@ -1473,6 +1474,7 @@ function playMatchAnimated(talkBoost){
   const st=createLive(home,away,hLine,aLine,{maxMin:90,userSide,
     hForm:next.home?G.formation:"4-4-2", aForm:next.home?"4-4-2":G.formation,
     hMent:next.home?G.mentality:"Equilibrado", aMent:next.home?"Equilibrado":G.mentality});
+  st.compLabel=myDivObj().name+" · Jornada "+(myDivObj().week+1);
   if(talkBoost)liveApplyTalk(st, talkBoost, 35);   // efeito da conversa de pré-jogo na 1ª parte
   animateMatch(st,c,myLine,(r)=>{ playWeek(r); }, null);
 }
@@ -1492,6 +1494,7 @@ function playCupTie(){
   const st=createLive(ca,cb,aLine,bLine,{maxMin:90,userSide,
     hForm:userIsA?G.formation:"4-4-2", aForm:userIsA?"4-4-2":G.formation,
     hMent:userIsA?G.mentality:"Equilibrado", aMent:userIsA?"Equilibrado":G.mentality});
+  st.compLabel="Taça";
   const perPlayer=(r)=>{ const played=r.userAppeared||userLine; rateUserMatch(c,played,r,userIsA); updateForm(c,played); updateChem(userLine); trainTick(c,played); updateMorale(c,played,userIsA?r.hg:r.ag,userIsA?r.ag:r.hg); };
   const settle=(r)=>{ perPlayer(r); const w=r.hg>r.ag?aShort:bShort; cupAdvanceRound({sa:r.hg,sb:r.ag,w,pens:false,et:r.hadET}); const how=r.hadET?" no prolongamento":""; toast(w===ms?("Passaste"+how+"!"):("Eliminado da Taça"+how)); };
   const pens=(matchMo,r)=>{ perPlayer(r);
@@ -1668,6 +1671,8 @@ function bindView(){
   document.querySelectorAll("[data-preq]").forEach(b=>b.onclick=()=>{if(typeof resolvePlayerRequest==="function")resolvePlayerRequest(b.dataset.preq);TAB="home";render();});
   const meetBlock=()=>{ if(G.meeting&&G.meeting.active){ toast("Responde primeiro à reunião com a direção.");TAB="home";render();return true; } if(G.capMeeting&&G.capMeeting.active){ toast("Responde primeiro à reunião sobre o capitão.");TAB="home";render();return true; } if(G.discipline&&G.discipline.active){ toast("Resolve primeiro o caso de indisciplina.");TAB="home";render();return true; } if(G.press&&G.press.active){ toast("Responde primeiro à conferência de imprensa.");TAB="home";render();return true; } if(G.playerReq&&G.playerReq.active){ toast("Responde primeiro ao pedido do jogador.");TAB="home";render();return true; } return false; };
   { const bfm=$("#btnFindMe"); if(bfm)bfm.onclick=()=>{ if(typeof openFindYourself==="function")openFindYourself(); }; }
+  { const bmc=$("#btnMatchCard"); if(bmc)bmc.onclick=()=>{ if(typeof openLastMatchCard==="function")openLastMatchCard(); }; }
+  { const btw=$("#btnTotw"); if(btw)btw.onclick=()=>{ if(typeof openTOTW==="function")openTOTW(); }; }
   const bco=$("#btnContinue");if(bco)bco.onclick=()=>{if(meetBlock())return;if(cupBlocksLeague()){toast("Joga primeiro a eliminatória da Taça (jornada "+cupRoundDue()+")");TAB="home";render();return;}const r=(typeof advanceToNextStop==="function")?advanceToNextStop():"match";render();if(r==="offer")toast("📩 Recebeste uma proposta.");else if(r==="match")toast("🗓️ Dia de jogo!");};
   const bp=$("#btnPlay");if(bp)bp.onclick=()=>{if(meetBlock())return;if(cupBlocksLeague()){toast("Joga primeiro a eliminatória da Taça (jornada "+cupRoundDue()+")");TAB="home";render();return;}const st=(typeof flushToMatch==="function")?flushToMatch():null;if(st){render();return;}if(!ensureValidXI())return;const nx=nextFixture();if(!nx){playWeek();render();return;}openPreMatch(nx,(boost)=>playMatchAnimated(boost));};
   const bcup=$("#btnCup");if(bcup)bcup.onclick=()=>{if(meetBlock())return;playCupTie();};

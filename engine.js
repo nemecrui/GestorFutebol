@@ -987,7 +987,7 @@ function aiMaybeSub(st,side){
 }
 function liveBench(st,side){ const S=side==="H"?st.H:st.A, club=side==="H"?st.home:st.away, gone=new Set(S.gone), susp=new Set(club.susp||[]);
   return club.squad.filter(p=>!S.line.includes(p.id)&&!gone.has(p.id)&&!(S.off&&S.off.has(p.id))&&(p.injuredWeeks||0)<=0&&!susp.has(p.id)); }
-function liveResult(st){ if(typeof G!=="undefined"&&G&&st.userSide){ G.lastRefControv=st.refControv||0; G.matchRef=null; G.matchPitch=null; } return {hg:st.hg, ag:st.ag, events:st.events, expelledH:st.H.gone.slice(), expelledA:st.A.gone.slice(), maxMinute:st.maxMin, hadET:!!st.et, liveUser:true, userAppeared:[...(st.userSide==="H"?st.H.appeared:st.A.appeared)], refControv:st.refControv||0}; }
+function liveResult(st){ if(typeof G!=="undefined"&&G&&st.userSide){ G.lastRefControv=st.refControv||0; G.matchRef=null; G.matchPitch=null; } return {hg:st.hg, ag:st.ag, events:st.events, expelledH:st.H.gone.slice(), expelledA:st.A.gone.slice(), maxMinute:st.maxMin, hadET:!!st.et, liveUser:true, userAppeared:[...(st.userSide==="H"?st.H.appeared:st.A.appeared)], appearedH:[...st.H.appeared], appearedA:[...st.A.appeared], refControv:st.refControv||0}; }
 function liveApplyEnergy(st){
   const proc=(club,S,full)=>{ club.squad.forEach(p=>{
     if(S.appeared.has(p.id)){ p.apps=(p.apps||0)+1;
@@ -1007,16 +1007,17 @@ function advanceMonth(){ const d=myDivObj(); G.date=MONTHS[Math.min(MONTHS.lengt
 function simRound(d,preMy,hasUser){
   if(d.week>=d.fixtures.length)return;
   const round=d.fixtures[d.week], weekRes=[];
+  const _isMy=(typeof G!=="undefined"&&G.divisions&&G.divisions[G.myDiv]===d), _totwM=[];   // 11 da Jornada (só a divisão do utilizador)
   round.forEach(([h,a])=>{
-    const home=d.clubs[h], away=d.clubs[a]; let r, userLine=null;
+    const home=d.clubs[h], away=d.clubs[a]; let r, userLine=null, hL=null, aL=null;
     const userMatch=hasUser&&(h===G.myId||a===G.myId);
-    if(preMy&&userMatch){ r=preMy; userLine=preMy.userLine; }
+    if(preMy&&userMatch){ r=preMy; userLine=preMy.userLine; hL=preMy.appearedH||null; aL=preMy.appearedA||null; if(h===G.myId&&!hL)hL=userLine; if(a===G.myId&&!aL)aL=userLine; }
     else {
       const hUser=hasUser&&h===G.myId, aUser=hasUser&&a===G.myId;
       const hLine=hUser?availableLineup(home,G.lineup,G.formation):aiPickLineup(home,"4-4-2");   // IA: onze por energia (descansa cansados, exclui lesionados)
       const aLine=aUser?availableLineup(away,G.lineup,G.formation):aiPickLineup(away,"4-4-2");
       const eH=energyFactor(home,hLine), eA=energyFactor(away,aLine);   // energia afeta a força de ambos (IA incluída)
-      if(hUser)userLine=hLine; if(aUser)userLine=aLine;
+      if(hUser)userLine=hLine; if(aUser)userLine=aLine; hL=hLine; aL=aLine;
       r=simulate(home,away,hLine,aLine,eH,eA);
       [[home,hLine],[away,aLine]].forEach(([cl,ln])=>ln.forEach(id=>{const p=cl.squad.find(x=>x.id===id); if(p)p.apps=(p.apps||0)+1;})); // presenças (IA e simulados)
       if(!hUser)aiEnergyTick(home,hLine);   // desgaste/recuperação de energia dos clubes CPU
@@ -1029,7 +1030,7 @@ function simRound(d,preMy,hasUser){
     if(userMatch){ const uc=(h===G.myId)?home:away, isH=(h===G.myId), played=r.userAppeared||userLine;
       recordManagerMatch(isH?r.hg:r.ag, isH?r.ag:r.hg);
       updateRecordsMatch(isH?r.hg:r.ag, isH?r.ag:r.hg, (h===G.myId?away:home).name);
-      G._lastUserMatch={hGid:home.gid,aGid:away.gid,userSide:isH?"H":"A",hg:r.hg,ag:r.ag,live:!!r.liveUser,events:(r.events||[]).map(e=>({type:e.type,side:e.side,scorer:e.scorer,gtype:e.gtype,ogSide:e.ogSide,ogPid:e.ogPid,m:e.m}))};
+      G._lastUserMatch={hGid:home.gid,aGid:away.gid,userSide:isH?"H":"A",hg:r.hg,ag:r.ag,live:!!r.liveUser,wk:d.week+1,dv:d.name,ssn:G.season,hadET:!!r.hadET,hl:(hL||[]).slice(),al:(aL||[]).slice(),events:(r.events||[]).map(e=>({type:e.type,side:e.side,scorer:e.scorer,pid:e.pid,gtype:e.gtype,ogSide:e.ogSide,ogPid:e.ogPid,m:e.m}))};
       if(!r.liveUser)processEnergyInjuries(uc,userLine);   // no jogo ao vivo a energia já foi tratada
       trainingInjuryTick(uc,false);                         // lesões de treino podem acontecer em qualquer jornada
       const opp=(h===G.myId?away:home), derby=isDerby(me().gid,opp.gid);
@@ -1041,9 +1042,57 @@ function simRound(d,preMy,hasUser){
       const cardsU=(r.events||[]).filter(e=>(e.type==="yellow"||e.type==="red")&&e.side===(isH?"H":"A")).length;
       resolveChallenge(gfU,gaU,cardsU);
       addXP(8 + (gfU>gaU?12:gfU===gaU?4:0) + (gfU>gaU&&derby?6:0)); }   // XP do treinador por jogo
+    if(_isMy)_totwM.push({home,away,hL,aL,r});
     weekRes.push({h,a,hg:r.hg,ag:r.ag});
   });
+  if(_isMy&&_totwM.length){ try{ buildTOTW(d,_totwM,d.week+1); }catch(e){} }
   d.results.push(weekRes); d.week++;
+}
+/* ---------- 11 da Jornada (equipa da semana da divisão do utilizador) ----------
+   Notas: os teus jogadores usam a nota real do relatório (rateUserMatch); os restantes
+   recebem a mesma fórmula (resultado, golos, cartões, baliza a zeros) sem mexer no histórico deles.
+   Efeito ligeiro: jogadores teus no 11 ganham +2 de moral. */
+function _totwRate(p,side,r){
+  const gf=side==="H"?r.hg:r.ag, ga=side==="H"?r.ag:r.hg; let rt=6.0+(gf>ga?0.5:gf===ga?0:-0.5), g=0;
+  (r.events||[]).forEach(e=>{ if(e.side!==side)return;
+    if(e.type==="goal"&&e.gtype!=="own"&&e.scorer!=null&&e.scorer===p.id){ rt+=1.2; g++; }
+    else if(e.type==="yellow"&&e.pid===p.id)rt-=0.3;
+    else if(e.type==="red"&&e.pid===p.id)rt-=1.5; });
+  const grp=GROUP[p.pos];
+  if(grp==="GK")rt+= ga===0?1.4 : ga>=3?-1.2 : -0.35*ga;
+  else if(grp==="DEF")rt+= ga===0?0.6 : ga>=3?-0.6 : 0;
+  rt+=rnd(-0.5,0.5);
+  return {rt:clamp(Math.round(rt*10)/10,1,10), g};
+}
+const _TOTW_SIDE={LE:0,ME:0,EE:0,LD:2,MD:2,ED:2};   // esquerda/centro/direita no desenho
+function buildTOTW(d,matches,week){
+  const my=(typeof me==="function")?me():null, pool=[];
+  matches.forEach(m=>{ [["H",m.home,m.hL],["A",m.away,m.aL]].forEach(([side,cl,ln])=>{ if(!ln||!cl)return;
+    const mine=(cl===my);
+    ln.forEach(id=>{ const p=cl.squad.find(x=>x.id===id); if(!p)return;
+      const t=_totwRate(p,side,m.r), rt=(mine&&p.lastRating!=null)?p.lastRating:t.rt;
+      pool.push({pid:p.id,gid:cl.gid,name:p.name,pos:p.pos,grp:GROUP[p.pos]||"MID",rt,g:t.g,ab:ability(p),mine,real:!!p.real}); }); }); });
+  if(pool.length<11)return;
+  const sorter=(a,b)=>(b.rt-a.rt)||(b.g-a.g)||(b.ab-a.ab);
+  const need={GK:1,DEF:4,MID:3,ATT:3}, used=new Set(), xi=[];
+  ["GK","DEF","MID","ATT"].forEach(gp=>{
+    const c=pool.filter(x=>x.grp===gp&&!used.has(x)).sort(sorter).slice(0,need[gp]);
+    c.forEach(x=>{ used.add(x); xi.push(Object.assign({slot:gp},x)); });
+    const k=need[gp]-c.length;
+    if(k>0&&gp!=="GK") pool.filter(x=>!used.has(x)&&x.grp!=="GK").sort(sorter).slice(0,k).forEach(x=>{ used.add(x); xi.push(Object.assign({slot:gp},x)); });
+  });
+  ["DEF","MID","ATT"].forEach(gp=>{ const arr=xi.filter(x=>x.slot===gp).sort((a,b)=>{ const sa=_TOTW_SIDE[a.pos]!=null?_TOTW_SIDE[a.pos]:1, sb=_TOTW_SIDE[b.pos]!=null?_TOTW_SIDE[b.pos]:1; return sa-sb; }); arr.forEach((x,i)=>x.ord=i); });
+  const best=xi.slice().sort(sorter)[0];
+  d.totw={season:G.season, week, div:d.name, best:best?best.pid:null,
+    xi:xi.map(x=>({pid:x.pid,gid:x.gid,name:x.name,pos:x.pos,slot:x.slot,ord:x.ord||0,rt:x.rt,g:x.g,mine:x.mine}))};
+  const mineIn=xi.filter(x=>x.mine);
+  mineIn.forEach(x=>{ const p=my&&my.squad.find(q=>q.id===x.pid); if(p)p.morale=clamp((p.morale==null?70:p.morale)+2,0,100); });
+  const quiet=(typeof SIM!=="undefined"&&SIM);
+  if(!quiet&&mineIn.length&&typeof addNews==="function"){
+    const nm=mineIn.map(x=>x.name.split(" ").slice(-1)[0]);
+    const lst=nm.length>1?nm.slice(0,-1).join(", ")+" e "+nm[nm.length-1]:nm[0];
+    addNews("📋 11 da Jornada "+week+": "+lst+(mineIn.length>1?" estão":" está")+" na equipa da semana!"+(best&&best.mine?" ⭐ "+best.name+" é o Jogador da Jornada.":""));
+  }
 }
 let SIM=false; function setSim(v){ SIM=!!v; }   // durante a simulação, não geramos perguntas/pedidos/conferências
 function playWeek(preMy){
