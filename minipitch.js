@@ -4,13 +4,15 @@
    Mini-campo do jogo ao vivo + AMBIENTE DE ESTÁDIO (bancada com
    público nas cores do clube, dia/noite com holofotes). A bola
    segue a posse/ataques e pisca no golo. Piso de st.pitch.key.
-   opts = { key, night, crowd(0..1), homeC1, homeC2, awayC1 }
+   opts = { key, night, crowd(0..1), homeC1, homeC2, awayC1, awayC2 }
    Carregado ANTES do ui.js.
    ============================================================ */
 function buildMiniPitch(container, opts){
   const NS="http://www.w3.org/2000/svg";
   opts=opts||{}; const key0=opts.key||"relva";
-  const homeC1=opts.homeC1||"#2a6cf0", homeC2=opts.homeC2||"#ffffff", awayC1=opts.awayC1||"#e5323b";
+  const homeC1=opts.homeC1||"#2a6cf0", homeC2=opts.homeC2||"#ffffff", awayC1=opts.awayC1||"#e5323b", awayC2=opts.awayC2||"#ffffff";
+  const _mpHex=h=>{h=String(h||"#888").replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0);};
+  const _mpDist=(a,b)=>{const A=_mpHex(a),B=_mpHex(b);return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]);}, _mpLum=h=>{const c=_mpHex(h);return (0.299*c[0]+0.587*c[1]+0.114*c[2])/255;};
   container.innerHTML=`<div class="mpwrap"><svg viewBox="0 0 400 192" class="mpsvg" preserveAspectRatio="xMidYMid meet">
     <defs>
       <linearGradient id="mp_relva" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f8a43"/><stop offset="1" stop-color="#15692f"/></linearGradient>
@@ -112,20 +114,60 @@ function buildMiniPitch(container, opts){
     rects.forEach((rc,i)=>setTimeout(()=>rc.setAttribute("opacity","0.92"), i*22));
     setTimeout(()=>{ rects.forEach(rc=>{rc.style.transition="opacity .6s";rc.setAttribute("opacity","0");}); setTimeout(()=>clr(t),700); }, 2800);
   }
-  function celebrate(side){ if(!anim)return;
+  /* ----- festejo do golo: bonequinhos nas cores do clube ----- */
+  const ap=(t,a,p)=>{ const e=el(t,a); p.appendChild(e); return e; };
+  const SKINS=["#f3d2b8","#f1c7a5","#e0ac83","#c98e66","#a66d48","#7a4a2e"], HAIRS=["#1b130e","#3b2516","#6b4423","#c9a066","#0e0e0e"];
+  function sprite(par,c1,c2,shorts,big){
+    const g=ap("g",{},par), sk=SKINS[Math.floor(Math.random()*SKINS.length)], hr=HAIRS[Math.floor(Math.random()*HAIRS.length)], O="#0b1020";
+    const sc=big?1.18:1, body=ap("g",{transform:"scale("+sc+")"},g);
+    const legL=ap("rect",{x:-2.3,y:-5.2,width:1.9,height:5,rx:.6,fill:c1,stroke:O,"stroke-width":.45},body);
+    const legR=ap("rect",{x:.4,y:-5.2,width:1.9,height:5,rx:.6,fill:c1,stroke:O,"stroke-width":.45},body);
+    ap("rect",{x:-2.7,y:-7.4,width:5.4,height:2.8,rx:.7,fill:shorts,stroke:O,"stroke-width":.45},body);
+    const armL=ap("line",{x1:-2.6,y1:-11,x2:-4.9,y2:-7.4,stroke:c1,"stroke-width":1.5,"stroke-linecap":"round"},body);
+    const armR=ap("line",{x1:2.6,y1:-11,x2:4.9,y2:-7.4,stroke:c1,"stroke-width":1.5,"stroke-linecap":"round"},body);
+    ap("rect",{x:-2.9,y:-12.4,width:5.8,height:5.4,rx:1.3,fill:c1,stroke:O,"stroke-width":.5},body);
+    ap("rect",{x:-.45,y:-12.2,width:.9,height:5,fill:c2,opacity:.9},body);
+    ap("circle",{cx:0,cy:-14.6,r:2.35,fill:sk,stroke:O,"stroke-width":.45},body);
+    ap("path",{d:"M-2.35 -14.9 A2.35 2.35 0 0 1 2.35 -14.9 L1.6 -15.6 L-1.6 -15.6Z",fill:hr},body);
+    return {g,body,legL,legR,armL,armR,
+      pose(x,y,o){ o=o||{}; g.setAttribute("transform","translate("+x.toFixed(1)+","+y.toFixed(1)+") rotate("+(o.rot||0).toFixed(1)+")");
+        const ph=o.run?Math.sin(o.run):0; legL.setAttribute("y",(-5.2-Math.max(0,ph)*1.4).toFixed(2)); legR.setAttribute("y",(-5.2-Math.max(0,-ph)*1.4).toFixed(2));
+        legL.setAttribute("height",o.kneel?2.2:5); legR.setAttribute("height",o.kneel?2.2:5);
+        const up=o.arms||0;   // 0 = em baixo · 1 = no ar · 2 = abertos (avião)
+        if(up===1){ armL.setAttribute("x2",-4.4); armL.setAttribute("y2",-15.8); armR.setAttribute("x2",4.4); armR.setAttribute("y2",-15.8); }
+        else if(up===2){ armL.setAttribute("x2",-6.6); armL.setAttribute("y2",-11.4); armR.setAttribute("x2",6.6); armR.setAttribute("y2",-11.4); }
+        else { armL.setAttribute("x2",(-4.9+ph*.8).toFixed(2)); armL.setAttribute("y2",-7.4); armR.setAttribute("x2",(4.9-ph*.8).toFixed(2)); armR.setAttribute("y2",-7.4); } }};
+  }
+  let celebRun=0;
+  function celebrate(side,forced){ if(!anim)return;
     const field=container.querySelector("#mpfield"); let g=container.querySelector("#mpceleb");
-    if(!g){ g=el("g",{id:"mpceleb"}); field.insertBefore(g, ball); } clr(g); g.style.opacity="1";
-    const col=(side==="A")?awayC1:homeC1, gx=(side==="H")?358:42;
-    const routine=["slide","run","huddle"][Math.floor(Math.random()*3)];
-    const dots=[]; const N=5; const dir=(side==="H")?1:-1;
-    for(let i=0;i<N;i++){ const c=el("circle",{r:3.8,fill:"#ffffff",stroke:col,"stroke-width":2});
-      c.setAttribute("transform","translate("+(gx+(Math.random()*16-8))+","+(83+(Math.random()*20-10))+")"); g.appendChild(c); dots.push(c); }
-    requestAnimationFrame(()=>dots.forEach((c,i)=>{ c.style.transition="transform 950ms cubic-bezier(.3,.7,.3,1)"; let tx,ty;
-      if(routine==="run"){ tx=200+dir*150; ty=26+i*8; }                                   // corrida ao canto (fila)
-      else if(routine==="huddle"){ const a=i/N*6.283; tx=gx-10*dir+Math.cos(a)*9; ty=83+Math.sin(a)*9; }   // abraço (roda)
-      else { if(i===0){ tx=gx+dir*34; ty=108; } else { tx=gx-dir*(6+i*7); ty=70+i*8; } }   // deslize do marcador + colegas
-      c.setAttribute("transform","translate("+tx+","+ty+")"); }));
-    setTimeout(()=>{ g.style.transition="opacity .5s"; g.style.opacity="0"; setTimeout(()=>clr(g),520); }, 1700);
+    if(!g){ g=el("g",{id:"mpceleb"}); field.insertBefore(g, ball); } clr(g); g.style.transition=""; g.style.opacity="1";
+    const c1=(side==="A")?awayC1:homeC1, c2=(side==="A")?awayC2:homeC2;
+    let shorts=c2; if(_mpDist(c1,c2)<70) shorts=_mpLum(c1)>0.55?"#151a22":"#f3f5f8";
+    const dir=(side==="H")?1:-1, gx=(side==="H")?340:60, cornerX=(side==="H")?384:16, cornerY=Math.random()<.5?14:152;
+    const routine=forced||["slide","run","huddle","plane"][Math.floor(Math.random()*4)];
+    const spray=[]; if(routine==="slide")for(let i=0;i<8;i++)spray.push(ap("circle",{r:.8+Math.random(),fill:Math.random()<.5?"#2f9e57":"#6b4f2a",opacity:0},g));
+    const scorer=sprite(g,c1,c2,shorts,true), mates=[0,1,2,3].map(()=>sprite(g,c1,c2,shorts,false));
+    const start=mates.map((m,i)=>[gx-dir*(30+i*14),40+i*28]), s0=[gx-dir*6,86];
+    const run=++celebRun, DUR=2.3; let t0=null;
+    const end=routine==="slide"?[gx+dir*30,cornerY<83?60:108]:routine==="huddle"?[gx-dir*10,86]:[cornerX-dir*14,cornerY+(cornerY<83?10:-6)];
+    function frame(t){
+      const u=Math.min(1,t/1.1), e=1-Math.pow(1-u,3);
+      if(routine==="slide"){
+        const sx=s0[0]+(end[0]-s0[0])*e, sy=s0[1]+(end[1]-s0[1])*e, kneel=t>.55;
+        scorer.pose(sx,sy,{run:kneel?0:t*22,kneel,arms:kneel?1:0,rot:kneel?-dir*10:0});
+        spray.forEach((p,i)=>{ const v=Math.max(0,Math.min(1,(t-.55-i*.03)/.6)); p.setAttribute("opacity",v>0&&v<1?(1-v)*.9:0); p.setAttribute("cx",(sx-dir*(4+v*14)+(i%3-1)*2).toFixed(1)); p.setAttribute("cy",(sy-1-Math.sin(v*Math.PI)*(4+i%4)).toFixed(1)); });
+      } else if(routine==="huddle"){ const j=t>1?Math.abs(Math.sin(t*9))*3:0; scorer.pose(s0[0],s0[1]-j,{arms:1});
+      } else { const sx=s0[0]+(end[0]-s0[0])*e, sy=s0[1]+(end[1]-s0[1])*e; scorer.pose(sx,sy,{run:u<1?t*22:0,arms:routine==="plane"?2:(u<1?0:1)}); }
+      mates.forEach((m,i)=>{ const v=Math.max(0,Math.min(1,(t-.35-i*.12)/1.05)), ev=1-Math.pow(1-v,2);
+        const tx=(routine==="huddle"?s0[0]+Math.cos(i*1.57)*6:(routine==="slide"?end[0]-dir*(6+i*4):end[0]-dir*(8+i*7))), ty=(routine==="huddle"?s0[1]+Math.sin(i*1.57)*5:(routine==="slide"?end[1]+(i-1.5)*6:end[1]+(i-1.5)*5));
+        const x=start[i][0]+(tx-start[i][0])*ev, y=start[i][1]+(ty-start[i][1])*ev;
+        m.pose(x,y-(v>=1?Math.abs(Math.sin(t*9+i))*2:0),{run:v<1?t*22+i:0,arms:v>=1?1:0}); });
+    }
+    frame(0);
+    const step=ts=>{ if(celebRun!==run||!container.isConnected)return; if(t0==null)t0=ts; const t=(ts-t0)/1000;
+      if(t<DUR){ frame(t); requestAnimationFrame(step); } else { g.style.transition="opacity .5s"; g.style.opacity="0"; setTimeout(()=>{ if(celebRun===run)clr(g); },520); } };
+    requestAnimationFrame(step);
   }
   function reset(){ ballTo(200,83,300); }
 

@@ -1114,10 +1114,10 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   const evBox=mo.querySelector("#liveEv"),scoreEl=mo.querySelector("#liveScore"),minEl=mo.querySelector("#liveMin"),goalBanner=mo.querySelector("#goalBanner");
   const tlFill=mo.querySelector("#liveTLfill"),tlEl=mo.querySelector("#liveTL"),momH=mo.querySelector("#liveMomH"),momA=mo.querySelector("#liveMomA"),commentEl=mo.querySelector("#liveComment"),animEl=mo.querySelector("#liveAnim");
   function hideAnim(){ if(animEl){ if(animEl._raT)clearTimeout(animEl._raT); animEl.hidden=true; animEl.innerHTML=""; } }
-  function showAnim(kind,branch,side){ if(typeof showRelatoAnim!=="function"||!animEl)return; const cl=side==="H"?home:away; showRelatoAnim(animEl,kind,branch,cl&&cl.c1); }
-  function showAnimType(type){ if(typeof showRelatoAnimType!=="function"||!animEl||!type)return; showRelatoAnimType(animEl,type,"#f2c200"); }
+  function showAnim(kind,branch,side){ if(typeof showRelatoAnim!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnim(animEl,kind,branch,cl&&cl.c1,{kit:cl?{c1:cl.c1,c2:cl.c2}:null,opp:op?{c1:op.c1,c2:op.c2}:null}); }
+  function showAnimType(type){ if(typeof showRelatoAnimType!=="function"||!animEl||!type)return; showRelatoAnimType(animEl,type,home.c1,{kit:{c1:home.c1,c2:home.c2},opp:{c1:away.c1,c2:away.c2}}); }
   const fieldEl=mo.querySelector("#liveField"); let mp=null;
-  if(fieldEl && typeof buildMiniPitch==="function" && animOn()){ mp=buildMiniPitch(fieldEl,{ key:(st.pitch&&st.pitch.key)||"relva", night:!!(st.pitch&&st.pitch.night), crowd:(st.pitch&&st.pitch.crowd!=null)?st.pitch.crowd:0.4, homeC1:home.c1, homeC2:home.c2, awayC1:away.c1 }); mp.setAnim(animOn());
+  if(fieldEl && typeof buildMiniPitch==="function" && animOn()){ mp=buildMiniPitch(fieldEl,{ key:(st.pitch&&st.pitch.key)||"relva", night:!!(st.pitch&&st.pitch.night), crowd:(st.pitch&&st.pitch.crowd!=null)?st.pitch.crowd:0.4, homeC1:home.c1, homeC2:home.c2, awayC1:away.c1, awayC2:away.c2 }); mp.setAnim(animOn());
     if(mp && (isDerby(home.gid,away.gid)||cup||Math.random()<0.15)){ setTimeout(()=>{ if(mp)mp.tifo("H"); },700); } } else if(fieldEl){ fieldEl.style.display="none"; }
   let timer,pauseUntil=0,paused=false,htDone=false,mom=50,momSumH=0,momSumA=0,commentHold=0,windowsUsed=0;
   let seqActive=false,seqTimer=null,seqSkip=null,evQueue=[],lastSeqAt=-99999,possSide=null,speed=1;
@@ -1137,10 +1137,12 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   function updateStats(){const tot=momSumH+momSumA||1,pH=Math.round(momSumH/tot*100);mo.querySelector("#posH").textContent=pH+"%";mo.querySelector("#posA").textContent=(100-pH)+"%";mo.querySelector("#shH").textContent=stat.H.sh;mo.querySelector("#shA").textContent=stat.A.sh;mo.querySelector("#sotH").textContent=stat.H.sot;mo.querySelector("#sotA").textContent=stat.A.sot;mo.querySelector("#corH").textContent=stat.H.cor;mo.querySelector("#corA").textContent=stat.A.cor;}
   function setComment(txt,hold){commentEl.style.opacity=0;setTimeout(()=>{commentEl.textContent=txt;commentEl.style.opacity=1;},110);commentHold=hold||0;}
   function colorFlash(side){const cl=side==="H"?home:away,f=mo.querySelector("#goalFlash");f.style.background=`radial-gradient(circle at 50% 38%, ${cl.c1}, transparent 70%)`;f.classList.remove("show");void f.offsetWidth;f.classList.add("show");}
-  function goalCelebrate(side,nm){goalBanner.innerHTML=`⚽ GOLO!<div class="gb-sc">${nm}</div>`;goalBanner.classList.remove("show");void goalBanner.offsetWidth;goalBanner.classList.add("show");colorFlash(side);if(scoreEl.animate)scoreEl.animate([{transform:"scale(1)"},{transform:"scale(1.4)"},{transform:"scale(1)"}],{duration:500});sndCheer();vib([40,30,90]);
+  function goalCelebrate(side,nm,m){const _gc=side==="H"?home:away, _box=mo.querySelector(".live-box");
+    const _scene=(typeof showGoalScene==="function"&&_box)?showGoalScene(_box,{kit:{c1:_gc.c1,c2:_gc.c2},name:nm,minute:(m!=null?liveDispMin(st,m):""),score:home.short+" "+st.hg+" - "+st.ag+" "+away.short,user:(!userSide||side===userSide)}):false;   // ecrã do golo ilustrado (com animações ligadas)
+    if(!_scene){goalBanner.innerHTML=`⚽ GOLO!<div class="gb-sc">${nm}</div>`;goalBanner.classList.remove("show");void goalBanner.offsetWidth;goalBanner.classList.add("show");}colorFlash(side);if(scoreEl.animate)scoreEl.animate([{transform:"scale(1)"},{transform:"scale(1.4)"},{transform:"scale(1)"}],{duration:500});sndCheer();vib([40,30,90]);
     const box=mo.querySelector(".live-box");
     if(box && animOn()){ box.classList.remove("shake");void box.offsetWidth;box.classList.add("shake"); }
-    if(side===userSide){ const cl=side==="H"?home:away; confettiBurst(box||mo,[cl.c1,cl.c2,"#f5c518"]); }   // confete só no teu golo
+    if(side===userSide&&!_scene){ const cl=side==="H"?home:away; confettiBurst(box||mo,[cl.c1,cl.c2,"#f5c518"]); }   // confete só no teu golo (o ecrã do golo já traz o seu)
   }
   const PRESS=["{T} carrega para a frente","grande pressão do {T}","{T} instala-se no meio-campo adversário","{T} procura o golo","{T} manda no jogo"];
   const BAL=["jogo equilibrado","muita luta pela bola","as equipas estudam-se","ritmo mais partido agora"];
@@ -1163,7 +1165,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
     const m=e.m;
     if(e.type==="goal"){ scoreEl.textContent=st.hg+" - "+st.ag; stat[e.side].sh++;stat[e.side].sot++;
       const own=e.gtype==="own", realName=own?nameByPid(e.ogSide,e.ogPid):nameByPid(e.side,e.scorer), nm=own?(realName+" (auto-golo)"):(realName+gtypeSuffix(e.gtype));
-      goalCelebrate(e.side,nm);addEvLine(e.side,"⚽",{m,name:nm});tlDot(m,"#ffcf33");
+      goalCelebrate(e.side,nm,m);addEvLine(e.side,"⚽",{m,name:nm});tlDot(m,"#ffcf33");
       scorers[e.side].push({n:lastName(realName)+(own?" (ag)":""),m});refreshScorers();
       if(userSide){ if(!own&&e.side===userSide){bumpR(e.scorer,1.3);if(mk[e.scorer])mk[e.scorer].g++;} else if(own&&e.ogSide===userSide)bumpR(e.ogPid,-1.0); else if(e.side!==userSide)concedePenalty(); }
       setComment("GOLO do "+nameOf(e.side)+"! "+nm,4);pauseUntil=Date.now()+2600; if(mp){mp.goal(e.side);mp.cheer(e.side,true);mp.celebrate(e.side);} }

@@ -91,6 +91,10 @@ Ideias para dar mais imagem e diversão ao jogo (tudo viável no PWA, SVG/Canvas
 - ⬜ 🔧 **Álbum de emblemas** — coleção dos clubes da AF Braga que se preenche à medida que entram no jogo.
 - ⬜ 🔧 **Sala de troféus / vitrine** — vitrine visual que enche com taças, medalhas e subidas, com brilho.
 
+- ✅ 🔧 **Animações do relato v2 (cartoon)** — jogadores com esqueleto (cabeça, braços, pernas, equipamento nas cores dos dois clubes, guarda-redes com luvas), estádio com bancada, holofotes, placard LED ("GOLO!" no golo), bola com gomos e rasto, rede a abanar. 14 cenas + folclore (cão com steward, galinha, pato, gaivota).
+- ✅ 🔧 **Ecrã do golo** — cartão por cima do marcador: marcador a festejar (deslize de joelhos, avião, saltos, mortal, rugido, apontar ao céu), bancada aos saltos nas cores do clube com cachecóis, raios de luz, "GOLO!" letra a letra, nome, minuto e resultado. Confete só no teu golo. Com animações desligadas fica o letreiro antigo.
+- ✅ ⚡ **Festejos no mini-campo** — bonequinhos nas cores do clube (deslize com relva a saltar, corrida ao canto, avião, abraço de grupo).
+
 **Gráficos que também divulgam**
 - ✅ 🔧 **Cartão de fim de jogo partilhável** — imagem 4:5 com emblemas, resultado (vitória/empate/derrota do teu ponto de vista), marcadores com minuto, expulsões e Homem do Jogo. No relatório do jogo (📸 Partilhar resultado) e em Início → Última jornada (serve também para quem usa Simular). `matchcards.js`.
 - ✅ 🔧 **11 da Jornada** — equipa da semana (4-3-3) da tua divisão calculada a cada jornada (notas reais para os teus, mesma fórmula para os outros), Jogador da Jornada, imagem 4:5 partilhável em Início → Última jornada. Jogadores teus no 11: notícia + moral +2.
