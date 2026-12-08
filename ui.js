@@ -1187,7 +1187,14 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       addEvLine(e.side,"🔁",{m,name:"sai "+outN+", entra "+inN});tlDot(m,"#3b8cff");
       if(userSide&&e.side===userSide){ if(mk[e.outId])mk[e.outId].off=true; mk[e.inId]={g:0,yc:false,red:false,on:true,off:false}; if(liveR[e.inId]==null)liveR[e.inId]=6.0; }
       const capLine=(userSide&&e.side===userSide&&G.roles&&e.outId===G.roles.captain&&typeof relatoCaptainSub==="function")?relatoCaptainSub():null;
-      setComment(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN), capLine?2:1); if(!seqActive&&animEl&&animEl.hidden)showAnimSide("sub",e.side,{in:inN,out:outN}); }
+      // quem sai pode não gostar: esbraceja e dá um pontapé na garrafa/geleira (mais provável nos temperamentais e no capitão)
+      const outP=(e.side==="H"?home:away).squad.find(x=>x.id===e.outId);
+      const hot=outP&&typeof hasTrait==="function"&&(hasTrait(outP,"temperamental")||hasTrait(outP,"criaCaso"));
+      const angry=!!outP&&Math.random()<(hot?0.55:(capLine?0.45:0.16));
+      const prop=Math.random()<0.5?"bottle":"cooler";
+      if(angry&&userSide&&e.side===userSide&&outP)outP.morale=clamp((outP.morale==null?65:outP.morale)-2,0,100);   // efeito ligeiro: fica amuado
+      setComment(angry?(outN+" não gostou de sair: sai a esbracejar e "+(prop==="bottle"?"pontapeia uma garrafa de água!":"dá um pontapé na geleira!")):(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN)), (angry||capLine)?2:1);
+      if(!seqActive&&animEl&&animEl.hidden&&typeof animOn==="function"&&animOn()){ showAnimSide("sub",e.side,{in:inN,out:outN,angry,prop}); pauseUntil=Math.max(pauseUntil,Date.now()+(angry?5600:5000)/(speed>=3?1.6:speed===2?1.25:1)); } }
     if(userSide)renderSquad(false);
   }
   function aiSubTry(side){ const r=aiMaybeSub(st,side); if(r)processEvent({m:st.minute,side,type:"sub",outId:r.outId,inId:r.inId}); }

@@ -597,21 +597,70 @@ _RA_SCENES.offside=S=>{ const st=S.fig(S.kitA), kp=S.fig(S.kitK), ln=S.fig(_RA_R
       S._fj.setAttribute("opacity",Math.min(1,(t-1.35)*5)); }
   }; };
 _RA_SCENES.sub=S=>{ S.noGoal();
-  // linha lateral + banco de suplentes (sem baliza: a substituição é junto ao banco)
+  /* Substituição junto ao banco (~5 s). data: {in, out, angry, prop:"bottle"|"cooler"}
+     normal: quem sai e quem entra cumprimentam-se; quem sai vai sentar-se no banco.
+     zangado: sai a esbracejar, recusa o cumprimento e dá um pontapé na garrafa/geleira. */
+  const d=S.data||{}, angry=!!d.angry, prop=d.prop==="cooler"?"cooler":"bottle";
+  S.dur=angry?5.8:5.2;
   const pg=S.svg.querySelector(".pitch"); _raEl("line",{x1:0,y1:156,x2:300,y2:156,stroke:"#ffffff","stroke-opacity":.7,"stroke-width":1.6},pg);
   const dug=_raEl("g",null,pg); dug.innerHTML=`<path d="M196 98 Q246 88 296 98 L296 102 Q246 92 196 102Z" fill="#cbd5e1" stroke="#0b1020" stroke-width="1"/><rect x="200" y="100" width="92" height="30" fill="#bfdbfe" opacity=".28" stroke="#94a3b8" stroke-width="1"/><rect x="204" y="118" width="84" height="5" rx="1" fill="#1f2937"/>`;
-  [214,236,258,278].forEach((x,i)=>_raFigure(dug,_raKit(S.kitA.c1,S.kitA.c2)).set(x,130,.62,{L:-4,hd:0,a1:30,e1:40,a2:25,e2:50,h1:90,k1:-90,h2:84,k2:-88,dy:14},i%2===0));
+  const SIT={L:-4,hd:0,a1:30,e1:40,a2:25,e2:50,h1:90,k1:-90,h2:84,k2:-88,dy:14};
+  [214,236,258].forEach((x,i)=>_raFigure(dug,_raKit(S.kitA.c1,S.kitA.c2)).set(x,130,.62,SIT,i%2===0));
   _raEl("rect",{x:196,y:128,width:100,height:2,fill:"#0b1020",opacity:.4},dug);
-  const d=S.data||{}, of=S.fig(_RA_REF()), pout=S.fig(S.kitA), pin=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
+  const of=S.fig(_RA_REF()), pout=S.fig(S.kitA), pin=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
+  // placa do 4.º árbitro
   const g=_raEl("g",null,S.front);
   _raEl("rect",{x:-24,y:-34,width:48,height:30,rx:3,fill:"#0b1020",stroke:"#334155","stroke-width":1.2},g);
   _raEl("path",{d:"M-20 -26 l4 -4 4 4z",fill:"#22c55e"},g); _raEl("path",{d:"M-20 -14 l4 4 4 -4z",fill:"#ef4444"},g);
   const tIn=_raEl("text",{x:-10,y:-23,"font-family":"Arial,sans-serif","font-weight":800,"font-size":6.4,fill:"#22c55e"},g); tIn.textContent=String(d.in||"ENTRA").slice(0,11).toUpperCase();
   const tOut=_raEl("text",{x:-10,y:-10,"font-family":"Arial,sans-serif","font-weight":800,"font-size":6.4,fill:"#ef4444"},g); tOut.textContent=String(d.out||"SAI").slice(0,11).toUpperCase();
-  return t=>{ of.set(150,150,1,_RA_P.card,false); const h=of.g._hand1||[0,0];
-    const up=_raOut(_raSeg(t,.1,.45)); g.setAttribute("transform",`translate(${150+4},${(150-50-12*up).toFixed(1)}) scale(1.7)`); g.setAttribute("opacity",Math.min(1,t*4));
-    if(t<1.6){ const u=_raSeg(t,.2,1.6); pout.set(_raLerp(240,170,u),138,_raDepth(138),_raRun(t*10,"walkA","walkB"),true); } else pout.set(170,138,_raDepth(138),_RA_P.hug,true);
-    if(t<1.3) pin.set(_raLerp(60,118,_raSeg(t,.3,1.3)),150,1,t<.3?_RA_P.stand:_raRun(t*14),false); else pin.set(118+_raSeg(t,1.9,2.6)*60,150,1,t<1.9?_RA_P.fist:_raRun(t*16),false);
+  // garrafa de água / geleira junto ao banco
+  const PX=206, PY=150, pr=_raEl("g",null,S.actors), bits=[];
+  if(prop==="bottle"){ pr.innerHTML=`<rect x="-3" y="-12" width="6" height="12" rx="1.6" fill="#38bdf8" stroke="#0b1020" stroke-width=".8"/><rect x="-2" y="-15" width="4" height="3.4" rx="1" fill="#f8fafc" stroke="#0b1020" stroke-width=".6"/><rect x="-3" y="-8" width="6" height="3" fill="#f8fafc" opacity=".8"/>`;
+    for(let i=0;i<7;i++)bits.push({e:_raEl("circle",{r:1.1,fill:"#7dd3fc",opacity:0},S.fx),vx:20+Math.random()*50,vy:-30-Math.random()*40}); }
+  else { pr.innerHTML=`<rect x="-11" y="-12" width="22" height="12" rx="2" fill="#2563eb" stroke="#0b1020" stroke-width=".9"/><rect x="-9" y="-9" width="18" height="2" fill="#93c5fd"/>`;
+    const lid=_raEl("rect",{x:-12,y:-3,width:24,height:4,rx:1.5,fill:"#f8fafc",stroke:"#0b1020","stroke-width":.8},S.fx); bits.push({e:lid,lid:true,vx:30,vy:-70});
+    for(let i=0;i<6;i++){ const ice=i<4; bits.push({e:_raEl("rect",{x:-1.6,y:-1.6,width:ice?3.2:3,height:ice?3.2:5,rx:ice?.6:1,fill:ice?"#e0f2fe":["#ef4444","#facc15"][i%2],stroke:"#0b1020","stroke-width":.4,opacity:0},S.fx),vx:-10+Math.random()*70,vy:-40-Math.random()*40}); } }
+  const bub=_raEl("g",null,S.fx); if(angry){ bub.innerHTML=`<rect x="-30" y="-12" width="60" height="13" rx="6.5" fill="#fff" stroke="#0b1020" stroke-width="1"/><path d="M-4 1 L0 7 L4 1Z" fill="#fff" stroke="#0b1020" stroke-width="1"/><rect x="-5" y="-1" width="10" height="2.4" fill="#fff"/><text x="0" y="-2.6" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="7" fill="#b91c1c">PORQUÊ EU?!</text>`; }
+  const pum=_raEl("text",{"text-anchor":"middle","font-family":"Arial Black,Arial,sans-serif","font-weight":900,"font-size":11,fill:"#facc15",stroke:"#0b1020","stroke-width":2.2,"paint-order":"stroke",opacity:0},S.fx); pum.textContent=prop==="bottle"?"PUM!":"CRASH!";
+  const armsOf=(base,arms)=>Object.assign({},base,{a1:arms.a1,e1:arms.e1,a2:arms.a2,e2:arms.e2,mouth:1});
+  const FLAIL=[{a1:150,e1:40,a2:-130,e2:30},{a1:110,e1:80,a2:120,e2:70},{a1:-60,e1:20,a2:160,e2:20}];
+  const HIGH={L:2,hd:-6,a1:158,e1:6,a2:10,e2:20,h1:6,k1:-2,h2:-6,k2:-2,mouth:1};
+  const tKick=4.0;
+  return t=>{
+    // 4.º árbitro com a placa no ar
+    of.set(150,150,1,_RA_P.card,false);
+    const up=_raOut(_raSeg(t,.15,.9)); g.setAttribute("transform",`translate(${150+4},${(150-50-12*up).toFixed(1)}) scale(1.7)`); g.setAttribute("opacity",Math.min(1,t*3).toFixed(2));
+    // quem entra: aquece junto ao banco, chega à linha, entra a correr no campo
+    if(t<.6) pin.set(250,152,1,(Math.floor(t*4)%2?_RA_P.fist:_RA_P.stand),true);
+    else if(t<2.4) pin.set(_raLerp(250,170,_raEase(_raSeg(t,.6,2.4))),152,1,_raRun(t*8,"walkA","walkB"),true);
+    else if(t<3.1) pin.set(170,152,1,HIGH,true);
+    else { const u=_raSeg(t,3.1,4.9); pin.set(_raLerp(170,-24,u),_raLerp(152,140,u),_raLerp(1,.86,u),_raRun(t*15),true); }
+    // quem sai
+    if(!angry){
+      if(t<2.6){ const u=_raEase(_raSeg(t,.3,2.6)); pout.set(_raLerp(28,128,u),_raLerp(138,150,u),_raLerp(.86,1,u),_raRun(t*8,"walkA","walkB"),false); }
+      else if(t<3.1) pout.set(128,150,1,HIGH,false);
+      else if(t<4.6){ const u=_raEase(_raSeg(t,3.1,4.6)); pout.set(_raLerp(128,280,u),_raLerp(150,130,u),_raLerp(1,.62,u),_raRun(t*8,"walkA","walkB"),false); }
+      else pout.set(280,130,.62,SIT,false);
+      pr.setAttribute("transform",`translate(${PX},${PY})`);
+    } else {
+      const fl=FLAIL[Math.floor(t*3)%3];
+      if(t<2.6){ const u=_raEase(_raSeg(t,.3,2.6)); pout.set(_raLerp(28,124,u),_raLerp(138,150,u),_raLerp(.86,1,u),armsOf(_raRun(t*9,"walkA","walkB"),fl),false); }
+      else if(t<3.2) pout.set(_raLerp(124,140,_raSeg(t,2.6,3.2)),150,1,armsOf(_raRun(t*9,"walkA","walkB"),{a1:70,e1:110,a2:62,e2:118}),false);   // passa de braços cruzados, sem cumprimentar
+      else if(t<tKick-.12){ const u=_raSeg(t,3.2,tKick-.12); pout.set(_raLerp(140,PX-14,u),150,1,armsOf(_raRun(t*10,"walkA","walkB"),fl),false); }
+      else if(t<tKick+.35) pout.set(PX-13,150,1,_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tKick-.1,tKick+.06))),false);
+      else { const u=_raSeg(t,tKick+.35,5.8); pout.set(_raLerp(PX-12,330,u),150,1,armsOf(_raRun(t*10,"walkA","walkB"),FLAIL[Math.floor(t*4)%3]),false); }
+      bub.setAttribute("transform",`translate(${(pout.g._head?0:0)+_raLerp(28,124,_raEase(_raSeg(t,.3,2.6)))},${(_raLerp(138,150,_raEase(_raSeg(t,.3,2.6)))-58).toFixed(1)})`);
+      bub.setAttribute("opacity",(t>1.2&&t<3.3)?1:0);
+      // pontapé: a garrafa/geleira voa
+      const k=t-tKick;
+      if(k<0) pr.setAttribute("transform",`translate(${PX},${PY})`);
+      else if(prop==="bottle"){ const u=Math.min(k,1.6); pr.setAttribute("transform",`translate(${(PX+u*80).toFixed(1)},${(PY-u*70+u*u*55).toFixed(1)}) rotate(${(u*900).toFixed(0)})`); pr.setAttribute("opacity",u<1.5?1:0); }
+      else pr.setAttribute("transform",`translate(${(PX+Math.min(k,.2)*30).toFixed(1)},${PY}) rotate(${(Math.min(k,.25)*60).toFixed(0)})`);
+      bits.forEach(b=>{ if(k<0){ b.e.setAttribute("opacity",b.lid?1:0); if(b.lid)b.e.setAttribute("transform",`translate(${PX},${PY-12})`); return; }
+        const u=Math.min(k,1.4); b.e.setAttribute("opacity",(u<1.3?1:0)); b.e.setAttribute("transform",`translate(${(PX+b.vx*u).toFixed(1)},${(PY-12+b.vy*u+70*u*u).toFixed(1)}) rotate(${(u*500).toFixed(0)})`); });
+      pum.setAttribute("opacity",(k>0&&k<.7)?1:0); pum.setAttribute("transform",`translate(${PX+4},${(PY-26-Math.max(0,k)*14).toFixed(1)})`);
+    }
   }; };
 _RA_SCENES.corner=S=>{ const tk=S.fig(S.kitA), at=S.fig(S.kitA), at2=S.fig(_raKit(S.kitA.c1,S.kitA.c2)), df=S.fig(S.kitB), df2=S.fig(_raKit(S.kitB.c1,S.kitB.c2)), kp=S.fig(S.kitK), ball=S.ball();
   const flag=_raEl("g",null,S.actors); _raEl("line",{x1:292,y1:132,x2:292,y2:114,stroke:"#f8fafc","stroke-width":1.2},flag); _raEl("path",{d:"M292 114 l8 3 -8 3z",fill:"#facc15"},flag);
@@ -687,14 +736,15 @@ function showRelatoAnimType(container, type, color, opts){
   _raEnsureCSS();
   const run=(container._raRun=(container._raRun||0)+1);
   let frame;
-  try{ const S=_raScene(container,type,{color, kit:opts.kit, opp:opts.opp, env:opts.env, data:opts.data}); const f0=_RA_SCENES[type](S); frame=t=>{ f0(t); if(S.tick)S.tick(t); }; }
+  let SC=null;
+  try{ const S=_raScene(container,type,{color, kit:opts.kit, opp:opts.opp, env:opts.env, data:opts.data}); SC=S; const f0=_RA_SCENES[type](S); frame=t=>{ f0(t); if(S.tick)S.tick(t); }; }
   catch(e){ container.hidden=true; container.innerHTML=""; return false; }
   container.hidden=false;
-  const dur=2.8; let t0=null;
+  const dur=(SC&&SC.dur)||2.8; let t0=null;
   const step=ts=>{ if(container._raRun!==run||!container.isConnected)return; if(t0==null)t0=ts; const t=Math.min((ts-t0)/1000,dur);
     try{ frame(t); }catch(e){ return; } if(t<dur)requestAnimationFrame(step); };
   frame(0); requestAnimationFrame(step);
-  const hold = opts.hold || 2900;
+  const hold = opts.hold || Math.round(dur*1000+150);
   if(container._raT) clearTimeout(container._raT);
   container._raT = setTimeout(()=>{ if(container._raRun===run){ container.hidden=true; container.innerHTML=""; } }, hold);
   return true;
