@@ -1,6 +1,6 @@
 /* Service worker — Gestor de Futebol
    Network-first (fica sempre atualizado quando há net) com fallback à cache (funciona offline). */
-const CACHE = "gestor-v25";
+const CACHE = "gestor-v26";
 const CORE = [
   "./", "./index.html", "./engine.js", "./ui.js", "./data.js", "./plantel.js",
   "./leagues.js", "./relato.js", "./relato_anim.js", "./avatar.js", "./chars.js", "./momentos.js", "./media.js", "./feedback.js", "./minipitch.js", "./newspaper.js", "./player_card.js", "./matchcards.js",

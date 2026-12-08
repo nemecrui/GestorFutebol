@@ -74,7 +74,34 @@ function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show")
 let SND=true; try{ SND=(localStorage.getItem("gf_sound")!=="0"); }catch(e){}
 let _ac=null;
 function _actx(){ if(!SND)return null; try{ if(!_ac)_ac=new (window.AudioContext||window.webkitAudioContext)(); if(_ac.state==="suspended")_ac.resume(); return _ac; }catch(e){return null;} }
-function sndWhistle(times){ const c=_actx(); if(!c)return; const n=times||1; for(let k=0;k<n;k++){ const t=c.currentTime+k*0.22, o=c.createOscillator(),g=c.createGain(),lfo=c.createOscillator(),lg=c.createGain(); o.type="sine";o.frequency.setValueAtTime(2050,t); lfo.frequency.value=26;lg.gain.value=110;lfo.connect(lg).connect(o.frequency);lfo.start(t);lfo.stop(t+0.19); g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.22,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.19); o.connect(g).connect(c.destination);o.start(t);o.stop(t+0.21);} }
+/* apito do árbitro: sintetizado amostra a amostra (2 câmaras ligeiramente desafinadas + "bolinha" que trila + sopro + eco do estádio) */
+function _whistleBuf(sr,kind){
+  const P={1:[[0,.5,1]], 2:[[0,.3,1],[.44,.8,1]], 3:[[0,.28,1],[.4,.28,1],[.8,1.15,1]], foul:[[0,.2,.85]], card:[[0,.14,.8],[.22,.42,.95]]}[kind]||[[0,.5,1]];
+  const end=P[P.length-1][0]+P[P.length-1][1], N=Math.floor(sr*(end+.9)), out=new Float32Array(N), R=Math.random, TAU=Math.PI*2;
+  const f0=2950*(1+(R()-.5)*.06);                                   // cada árbitro tem o seu apito
+  P.forEach(([st,du,str])=>{ const n0=Math.floor(st*sr), n=Math.floor(du*sr); let p1=R()*TAU,p2=R()*TAU,pp=R(),rate=27+R()*6,wob=0,
+      b0=0,b1=0,b2=0,a1=0,a2=0; { const w=TAU*f0/sr, q=4, al=Math.sin(w)/(2*q), a0=1+al; b0=al/a0; b2=-al/a0; a1=-2*Math.cos(w)/a0; a2=(1-al)/a0; }
+    let x1=0,x2=0,y1=0,y2=0; const blow=.97+R()*.06;
+    for(let k=0;k<n;k++){ const t=k/sr, tl=du-t;
+      rate+=(27+R()*9-rate)*.0008; pp+=rate/sr; const ph=pp%1, sh=Math.pow(.5+.5*Math.cos(TAU*ph),2.2);   // bolinha a bater na câmara
+      wob+=((R()-.5)*.002-wob*.0005);
+      const att=Math.min(1,t/.028), rel=Math.min(1,tl/.045), env=(1-Math.exp(-t/.011))*(.5-.5*Math.cos(Math.PI*rel))*(1+.05*Math.sin(TAU*3.3*t));
+      const f=f0*blow*(.9+.1*att)*(1-.075*sh)*(1+wob);
+      p1+=TAU*f/sr; p2+=TAU*f*1.013/sr;
+      const tone=Math.sin(p1)+.55*Math.sin(p2)+.16*Math.sin(2*p1)+.05*Math.sin(3*p1+.4);
+      const x=R()*2-1, y=b0*x+b2*x2-a1*y1-a2*y2; x2=x1;x1=x;y2=y1;y1=y;     // sopro filtrado à volta do tom
+      const breath=y*(.55+2.2*Math.exp(-t/.02));
+      out[n0+k]+=str*env*((1-.6*sh)*tone*.55+breath*.35); } });
+  // eco/reverberação de estádio (Schroeder simples) + eco das bancadas
+  const dry=out.slice(), cd=[.0297,.0371,.0411,.0437].map(d=>Math.floor(d*sr)), cb=cd.map(d=>new Float32Array(d)), ci=cd.map(()=>0), wet=new Float32Array(N);
+  for(let k=0;k<N;k++){ let s=0; for(let c=0;c<4;c++){ const b=cb[c], v=b[ci[c]]; s+=v; b[ci[c]]=dry[k]+v*.8; ci[c]=(ci[c]+1)%b.length; } wet[k]=s*.25; }
+  [.005,.0017].forEach(d=>{ const L=Math.floor(d*sr), b=new Float32Array(L); let q=0; for(let k=0;k<N;k++){ const v=b[q], o=-.6*wet[k]+v; b[q]=wet[k]+.6*o; q=(q+1)%L; wet[k]=o; } });
+  const sl=Math.floor(.13*sr); let lp=0, pk=0;
+  for(let k=0;k<N;k++){ let v=dry[k]+wet[k]*.32+(k>=sl?dry[k-sl]*.12:0); lp+=(v-lp)*.55; out[k]=lp; pk=Math.max(pk,Math.abs(lp)); }
+  if(pk>0){ const g=.9/pk; for(let k=0;k<N;k++)out[k]*=g; }
+  return out; }
+function sndWhistle(times){ const c=_actx(); if(!c)return; try{ const d=_whistleBuf(c.sampleRate,times||1), b=c.createBuffer(1,d.length,c.sampleRate); b.getChannelData(0).set(d);
+  const src=c.createBufferSource(), g=c.createGain(); src.buffer=b; g.gain.value=times==="foul"||times==="card"?.2:.26; src.connect(g).connect(c.destination); src.start(); }catch(e){} }
 function sndCheer(){ const c=_actx(); if(!c)return; const t=c.currentTime,dur=1.2, buf=c.createBuffer(1,Math.floor(c.sampleRate*dur),c.sampleRate),d=buf.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1; const src=c.createBufferSource();src.buffer=buf; const bp=c.createBiquadFilter();bp.type="bandpass";bp.frequency.value=850;bp.Q.value=0.6; const g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.35,t+0.22);g.gain.linearRampToValueAtTime(0.22,t+0.6);g.gain.exponentialRampToValueAtTime(0.0001,t+dur); src.connect(bp).connect(g).connect(c.destination);src.start(t);src.stop(t+dur); }
 function sndThud(){ const c=_actx(); if(!c)return; const t=c.currentTime,o=c.createOscillator(),g=c.createGain(); o.type="sine";o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(70,t+0.25); g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.3); o.connect(g).connect(c.destination);o.start(t);o.stop(t+0.32); }
 function vib(p){ if(SND&&navigator.vibrate){try{navigator.vibrate(p);}catch(e){}} }
@@ -1187,9 +1214,9 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       scorers[e.side].push({n:lastName(realName)+(own?" (ag)":""),m});refreshScorers();
       if(userSide){ if(!own&&e.side===userSide){bumpR(e.scorer,1.3);if(mk[e.scorer])mk[e.scorer].g++;} else if(own&&e.ogSide===userSide)bumpR(e.ogPid,-1.0); else if(e.side!==userSide)concedePenalty(); }
       setComment("GOLO do "+nameOf(e.side)+"! "+nm,4);pauseUntil=Date.now()+2600; if(mp){mp.goal(e.side);mp.cheer(e.side,true);mp.celebrate(e.side);} }
-    else if(e.type==="yellow"){ addEvLine(e.side,"🟨",{m,name:nameByPid(e.side,e.pid)});tlDot(m,"#f2c200"); if(userSide&&e.side===userSide){bumpR(e.pid,-0.3);if(mk[e.pid])mk[e.pid].yc=true;} setComment("Amarelo — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; if(!seqActive)showAnimSide("yellow",e.side); }
-    else if(e.type==="red"){ addEvLine(e.side,"🟥",{m,name:nameByPid(e.side,e.pid)+(e.second?" (2º amarelo)":"")});tlDot(m,"#ef4657"); if(userSide&&e.side===userSide){bumpR(e.pid,-1.3);if(mk[e.pid])mk[e.pid].red=true;} setComment("Vermelho para o "+nameOf(e.side)+"! "+nameByPid(e.side,e.pid),4);pauseUntil=Date.now()+2000; }
-    else if(e.type==="disallowed"){ addEvLine(e.side,"🚫",{m,name:"golo anulado"});stat[e.side].sot++;setComment("Golo anulado ao "+nameOf(e.side)+"!",3);pauseUntil=Date.now()+1700; if(!seqActive)showAnimSide("offside",e.side); }
+    else if(e.type==="yellow"){ addEvLine(e.side,"🟨",{m,name:nameByPid(e.side,e.pid)});tlDot(m,"#f2c200"); if(userSide&&e.side===userSide){bumpR(e.pid,-0.3);if(mk[e.pid])mk[e.pid].yc=true;} setComment("Amarelo — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; sndWhistle("card"); if(!seqActive)showAnimSide("yellow",e.side); }
+    else if(e.type==="red"){ addEvLine(e.side,"🟥",{m,name:nameByPid(e.side,e.pid)+(e.second?" (2º amarelo)":"")});tlDot(m,"#ef4657"); if(userSide&&e.side===userSide){bumpR(e.pid,-1.3);if(mk[e.pid])mk[e.pid].red=true;} setComment("Vermelho para o "+nameOf(e.side)+"! "+nameByPid(e.side,e.pid),4);pauseUntil=Date.now()+2000; sndWhistle("card"); }
+    else if(e.type==="disallowed"){ addEvLine(e.side,"🚫",{m,name:"golo anulado"});stat[e.side].sot++;setComment("Golo anulado ao "+nameOf(e.side)+"!",3);pauseUntil=Date.now()+1700; sndWhistle("foul"); if(!seqActive)showAnimSide("offside",e.side); }
     else if(e.type==="penmiss"){ if(mp)mp.cheer(e.side,false); addEvLine(e.side,"❌",{m,name:nameByPid(e.side,e.pid)+" — penálti falhado"});stat[e.side].sh++;stat[e.side].sot++; if(userSide&&e.side===userSide)bumpR(e.pid,-0.8); setComment("Penálti falhado — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),3);pauseUntil=Date.now()+1800; }
     else if(e.type==="fkmiss"){ addEvLine(e.side,"🧱",{m,name:nameByPid(e.side,e.pid)+" — livre desperdiçado"});stat[e.side].sh++; setComment("Livre desperdiçado — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; }
     else if(e.type==="sub"){ const outN=lastName(nameByPid(e.side,e.outId)), inN=lastName(nameByPid(e.side,e.inId));
