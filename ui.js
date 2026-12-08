@@ -1121,6 +1121,15 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   const evBox=mo.querySelector("#liveEv"),scoreEl=mo.querySelector("#liveScore"),minEl=mo.querySelector("#liveMin"),goalBanner=mo.querySelector("#goalBanner");
   const tlFill=mo.querySelector("#liveTLfill"),tlEl=mo.querySelector("#liveTL"),momH=mo.querySelector("#liveMomH"),momA=mo.querySelector("#liveMomA"),commentEl=mo.querySelector("#liveComment"),animEl=mo.querySelector("#liveAnim");
   function hideAnim(){ if(animEl){ if(animEl._raT)clearTimeout(animEl._raT); animEl.hidden=true; animEl.innerHTML=""; } }
+  // substituições feitas por ti (no painel de alterações): a animação fica em fila e passa quando fechas o painel, uma de cada vez
+  let subAnimQ=[], subAnimT=null, subAnimOn=false;
+  function playNextSubAnim(){ if(subAnimT){ clearTimeout(subAnimT); subAnimT=null; } subAnimOn=false;
+    if(!subAnimQ.length||!animEl||typeof animOn!=="function"||!animOn()){ subAnimQ=[]; return; }
+    const it=subAnimQ.shift(), ms=(it.data.angry?5800:5200)+200; subAnimOn=true;
+    if(it.data.angry)setComment(it.txt,2); else setComment("Substituição no "+nameOf(it.side)+": sai "+it.data.out+", entra "+it.data.in,1);
+    showAnimSide("sub",it.side,it.data); pauseUntil=Math.max(pauseUntil,Date.now()+ms);
+    subAnimT=setTimeout(()=>{ subAnimOn=false; if(subAnimQ.length)playNextSubAnim(); }, ms); }
+  if(animEl)animEl.addEventListener("click",()=>{ if(!subAnimOn)return; hideAnim(); if(subAnimQ.length)playNextSubAnim(); else { subAnimOn=false; if(subAnimT){clearTimeout(subAnimT);subAnimT=null;} pauseUntil=Math.min(pauseUntil,Date.now()+250); } });   // toca para saltar
   const animEnv=Object.assign({},st.pitch||{},{tier:home.tier});   // piso, tempo, dia/noite e bancada nas cenas
   function showAnim(kind,branch,side){ if(typeof showRelatoAnim!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnim(animEl,kind,branch,cl&&cl.c1,{kit:cl?{c1:cl.c1,c2:cl.c2}:null,opp:op?{c1:op.c1,c2:op.c2}:null,env:animEnv}); }
   function showAnimSide(type,side,data){ if(typeof showRelatoAnimType!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnimType(animEl,type,cl.c1,{kit:{c1:cl.c1,c2:cl.c2},opp:{c1:op.c1,c2:op.c2},env:animEnv,data}); }
@@ -1194,7 +1203,8 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       const prop=Math.random()<0.5?"bottle":"cooler";
       if(angry&&userSide&&e.side===userSide&&outP)outP.morale=clamp((outP.morale==null?65:outP.morale)-2,0,100);   // efeito ligeiro: fica amuado
       setComment(angry?(outN+" não gostou de sair: sai a esbracejar e "+(prop==="bottle"?"pontapeia uma garrafa de água!":"dá um pontapé na geleira!")):(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN)), (angry||capLine)?2:1);
-      if(!seqActive&&animEl&&animEl.hidden&&typeof animOn==="function"&&animOn()){ showAnimSide("sub",e.side,{in:inN,out:outN,angry,prop}); pauseUntil=Math.max(pauseUntil,Date.now()+(angry?5600:5000)/(speed>=3?1.6:speed===2?1.25:1)); } }
+      if(paused&&userSide&&e.side===userSide){ subAnimQ.push({side:e.side,data:{in:inN,out:outN,angry,prop},txt:outN+" não gostou de sair: sai a esbracejar e "+(prop==="bottle"?"pontapeia uma garrafa de água!":"dá um pontapé na geleira!")}); }   // a tua substituição: mostra quando fechares o painel
+      else if(!seqActive&&animEl&&animEl.hidden&&typeof animOn==="function"&&animOn()){ showAnimSide("sub",e.side,{in:inN,out:outN,angry,prop}); pauseUntil=Math.max(pauseUntil,Date.now()+(angry?5600:5000)/(speed>=3?1.6:speed===2?1.25:1)); } }
     if(userSide)renderSquad(false);
   }
   function aiSubTry(side){ const r=aiMaybeSub(st,side); if(r)processEvent({m:st.minute,side,type:"sub",outId:r.outId,inId:r.inId}); }
@@ -1248,7 +1258,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
         else toast(r2.msg||"Não foi possível."); });
       cm.querySelector("#cgClose").onclick=fin; cm.querySelector("#cgDone").onclick=fin;
     }
-    function fin(){ if(subsThisOpen>0 && !atHT)windowsUsed++; cm.remove(); paused=false; renderSquad(false); }
+    function fin(){ if(subsThisOpen>0 && !atHT)windowsUsed++; cm.remove(); paused=false; renderSquad(false); if(subAnimQ.length)playNextSubAnim(); }
     draw(); document.body.appendChild(cm);
   }
   function finish(){ clearInterval(timer); if(seqTimer){clearTimeout(seqTimer);seqTimer=null;} seqActive=false; seqSkip=null; evQueue=[]; hideAnim();
