@@ -72,7 +72,7 @@ function _mcEvents(home,away,events,st){
 function mcInfoFromLive(st,r,motm){
   const home=st.home, away=st.away, ev=_mcEvents(home,away,r.events,st);
   let mo=null;
-  if(motm&&motm.p){ mo={name:motm.p.name,pos:motm.p.pos,fem:!!motm.p.fem,short:motm.club?motm.club.short:"",g:motm.g||0,
+  if(motm&&motm.p){ mo={p:motm.p,club:motm.club,name:motm.p.name,pos:motm.p.pos,fem:!!motm.p.fem,short:motm.club?motm.club.short:"",g:motm.g||0,
     rt:(motm.side===st.userSide&&motm.p.lastRating!=null)?motm.p.lastRating:null}; }
   return {home,away,hg:r.hg,ag:r.ag,userSide:st.userSide||null,comp:st.compLabel||"",hadET:!!r.hadET,goals:ev.goals,reds:ev.reds,motm:mo};
 }
@@ -90,7 +90,7 @@ function mcInfoFromLast(){
       const g=gc[id]||0, rate=(side===L.userSide&&p.lastRating!=null)?(p.lastRating-6):0, conc=side==="H"?L.ag:L.hg;
       const gk=((typeof GROUP!=="undefined"&&GROUP[p.pos]==="GK")&&conc===0)?1.5:0;
       const sc=g*2.2+rate+(typeof ability==="function"?ability(p)/25:0)+gk;
-      if(sc>bs){ bs=sc; best={name:p.name,pos:p.pos,fem:!!p.fem,short:cl.short,g,rt:(side===L.userSide&&p.lastRating!=null)?p.lastRating:null}; } }); });
+      if(sc>bs){ bs=sc; best={p,club:cl,name:p.name,pos:p.pos,fem:!!p.fem,short:cl.short,g,rt:(side===L.userSide&&p.lastRating!=null)?p.lastRating:null}; } }); });
   const comp=(L.dv?L.dv:"")+(L.wk?(L.dv?" · ":"")+"Jornada "+L.wk:"");
   return {home,away,hg:L.hg,ag:L.ag,userSide:L.userSide||null,comp,hadET:!!L.hadET,goals:ev.goals,reds:ev.reds,motm:best};
 }
@@ -140,11 +140,15 @@ async function buildMatchCard(info){
   else { col("H",250); col("A",830); }
   // Homem do Jogo
   if(info.motm){ const m=info.motm;
+    const mav=(m.p&&typeof avatarImage==="function")?await avatarImage(m.p,m.club,300):null;
     _mcRR(x,120,1030,S-240,150,24); x.fillStyle="rgba(242,194,0,.10)"; x.fill(); x.strokeStyle="rgba(242,194,0,.8)"; x.lineWidth=3; x.stroke();
-    x.fillStyle="#f2c200"; x.font="800 24px Arial"; _mcSpaced(x,m.fem?"★ JOGADORA DO JOGO ★":"★ HOMEM DO JOGO ★",S/2,1070,4);
-    x.fillStyle="#ffffff"; _mcFit(x,(m.name||"").toUpperCase(),760,54,"800"); x.fillText((m.name||"").toUpperCase(),S/2,1128);
+    const tx=mav?S/2+70:S/2, tw=mav?600:760;
+    if(mav){ x.save(); x.beginPath(); x.arc(212,1105,64,0,Math.PI*2); x.clip(); x.drawImage(mav,148,1041,128,128); x.restore();
+      x.strokeStyle="#f2c200"; x.lineWidth=5; x.beginPath(); x.arc(212,1105,64,0,Math.PI*2); x.stroke(); }
+    x.fillStyle="#f2c200"; x.font="800 24px Arial"; _mcSpaced(x,m.fem?"★ JOGADORA DO JOGO ★":"★ HOMEM DO JOGO ★",tx,1070,4);
+    x.fillStyle="#ffffff"; _mcFit(x,(m.name||"").toUpperCase(),tw,54,"800"); x.fillText((m.name||"").toUpperCase(),tx,1128);
     const det=[m.pos,m.short].concat(m.g?[m.g+" golo"+(m.g>1?"s":"")]:[]).concat(m.rt!=null?["nota "+m.rt]:[]).filter(Boolean).join("  ·  ");
-    x.fillStyle="#cdd8ea"; x.font="700 26px Arial"; x.fillText(det,S/2,1166);
+    x.fillStyle="#cdd8ea"; x.font="700 26px Arial"; x.fillText(det,tx,1166);
   }
   _mcFooter(x,S,H);
   try{ return cv.toDataURL("image/png"); }catch(e){ return null; }
@@ -156,6 +160,7 @@ async function buildTOTWCard(t){
   const S=1080, H=1350, cv=document.createElement("canvas"); cv.width=S; cv.height=H; const x=cv.getContext("2d"); x.lineJoin="round"; x.miterLimit=2;
   const clubs={}; t.xi.forEach(p=>{ if(!clubs[p.gid])clubs[p.gid]=(typeof clubByGid==="function")?clubByGid(p.gid):null; });
   const imgs={}; await Promise.all(Object.keys(clubs).map(async k=>{ imgs[k]=await _mcLoadImg(_mcCrestSrc(clubs[k])); }));
+  const avs={}; if(typeof avatarImage==="function") await Promise.all(t.xi.map(async p=>{ const cl=clubs[p.gid], pl=(cl&&cl.squad&&cl.squad.find(q=>q.id===p.pid))||{name:p.name,pos:p.pos,fem:p.fem}; avs[p.pid]=await avatarImage(pl,cl,200); }));
   // fundo
   const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"#0b1a12"); g.addColorStop(1,"#05080c"); x.fillStyle=g; x.fillRect(0,0,S,H);
   _mcFrame(x,S,H);
@@ -181,7 +186,11 @@ async function buildTOTWCard(t){
   const POS={ATT:{y:395,xs:[250,540,830]},MID:{y:625,xs:[250,540,830]},DEF:{y:860,xs:[170,410,670,910]},GK:{y:1035,xs:[540]}};
   t.xi.forEach(p=>{
     const L=POS[p.slot]||POS.MID, cx=L.xs[Math.min(p.ord||0,L.xs.length-1)], cy=L.y, cl=clubs[p.gid], isBest=(p.pid===t.best);
-    _mcCrest(x,imgs[p.gid],cl,cx,cy-16,50,isBest?"#f2c200":"rgba(255,255,255,.9)",isBest?7:4);
+    const av=avs[p.pid];
+    if(av){ x.save(); x.beginPath(); x.arc(cx,cy-16,50,0,Math.PI*2); x.clip(); x.drawImage(av,cx-50,cy-66,100,100); x.restore();
+      x.strokeStyle=isBest?"#f2c200":"rgba(255,255,255,.9)"; x.lineWidth=isBest?7:4; x.beginPath(); x.arc(cx,cy-16,50,0,Math.PI*2); x.stroke();
+      _mcCrest(x,imgs[p.gid],cl,cx+38,cy+20,17,"rgba(255,255,255,.9)",2.5); }
+    else _mcCrest(x,imgs[p.gid],cl,cx,cy-16,50,isBest?"#f2c200":"rgba(255,255,255,.9)",isBest?7:4);
     // nota
     const rt=(Math.round(p.rt*10)/10).toFixed(1), bg=p.rt>=8?"#16a34a":p.rt>=7?"#f2c200":"#475569";
     _mcRR(x,cx+24,cy-78,66,40,10); x.fillStyle=bg; x.fill();

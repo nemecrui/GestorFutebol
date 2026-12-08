@@ -95,6 +95,14 @@ Ideias para dar mais imagem e diversão ao jogo (tudo viável no PWA, SVG/Canvas
 - ✅ 🔧 **Ecrã do golo** — cartão por cima do marcador: marcador a festejar (deslize de joelhos, avião, saltos, mortal, rugido, apontar ao céu), bancada aos saltos nas cores do clube com cachecóis, raios de luz, "GOLO!" letra a letra, nome, minuto e resultado. Confete só no teu golo. Com animações desligadas fica o letreiro antigo.
 - ✅ ⚡ **Festejos no mini-campo** — bonequinhos nas cores do clube (deslize com relva a saltar, corrida ao canto, avião, abraço de grupo).
 
+- ✅ 🔧 **Bonecos dos jogadores** (`avatar.js`) — cara cartoon de cada jogador (pele, cabelo, penteado, barba, camisola do clube), sempre igual (sai do nome). No plantel, ficha, academia, Encontra-te (cartão com o boneco ao centro), 11 da Jornada, Homem do Jogo e "foto" do marcador na capa do jornal. No editor de planteis acerta-se pele/cabelo/penteado/barba dos jogadores reais.
+- ✅ ⚡ **Cenas iguais ao jogo** — relato e ecrã do golo seguem o piso (relva, relva gasta, lama, pelado), o tempo (sol, nublado, chuva a cair), dia/noite e a bancada (estádio cheio · bancada pequena · muro com casas, árvores e publicidade local nas divisões baixas).
+- ✅ ⚡ **Novas cenas do relato** — cartão amarelo, golo anulado (bandeirinha), substituição com placa do 4.º árbitro (nomes), canto, murro do guarda-redes, carrinho/bloqueio do defesa.
+- ✅ 🔧 **Conferência de imprensa ilustrada** — painel do clube, mesa com toalha nas cores do clube, microfones dos órgãos, flashes (mais nas perguntas picantes).
+- ✅ 🔧 **Festa do título/subida/taça** — equipa a festejar, capitão com a taça (bandeira na subida), fogo de artifício e cartão partilhável com a cena.
+- ✅ 🔧 **Entrada em campo** — árbitros e equipas a sair do túnel antes do apito, tifo nos jogos grandes; toca para saltar.
+- ✅ ⚡ **Treinador no mesmo estilo** — cara a partir do nome do treinador, fato e gravata do clube, 4 poses.
+
 **Gráficos que também divulgam**
 - ✅ 🔧 **Cartão de fim de jogo partilhável** — imagem 4:5 com emblemas, resultado (vitória/empate/derrota do teu ponto de vista), marcadores com minuto, expulsões e Homem do Jogo. No relatório do jogo (📸 Partilhar resultado) e em Início → Última jornada (serve também para quem usa Simular). `matchcards.js`.
 - ✅ 🔧 **11 da Jornada** — equipa da semana (4-3-3) da tua divisão calculada a cada jornada (notas reais para os teus, mesma fórmula para os outros), Jogador da Jornada, imagem 4:5 partilhável em Início → Última jornada. Jogadores teus no 11: notícia + moral +2.

@@ -279,6 +279,7 @@ function applyRosterEntry(p,r){                 // aplica overrides opcionais de
   if(r.idade!=null)p.age=clamp(Math.round(r.idade),15,42);
   if(r.altura!=null)p.altura=clamp(Math.round(r.altura),150,215);
   if(r.attrs){ for(const k in r.attrs){ if(ATTR_KEYS.indexOf(k)>=0)p.attrs[k]=clamp(Math.round(r.attrs[k]),1,20); } }
+  if(r.pele!=null||r.cabelo||r.penteado||r.barba)p.lookOv={pele:r.pele,cabelo:r.cabelo,penteado:r.penteado,barba:r.barba};   // aspeto do boneco (avatar.js)
   if(r.idade!=null||r.altura!=null||r.attrs||r.nivel!=null){    // recalcular derivados coerentes com os overrides
     const abil=roleRatingAttrs(p.attrs,p.pos);
     p.potential=clamp(Math.max(p.potential||abil, abil, (p.age<23?abil+ri(2,10):abil)),abil,99);

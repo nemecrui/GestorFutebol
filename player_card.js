@@ -62,8 +62,14 @@ async function buildPlayerCardCanvas(p, club){
     x.restore();
     x.strokeStyle="rgba(242,194,0,.9)"; x.lineWidth=5; x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.stroke();
   };
-  // emblema grande ao centro
-  drawCrest(S/2, 470, 170);
+  // boneco do jogador ao centro (se existir) + emblema no canto; senão, emblema grande ao centro
+  const av = (typeof avatarImage==="function") ? await avatarImage(p, club, 400) : null;
+  if(av){
+    x.save(); x.shadowColor="rgba(0,0,0,.45)"; x.shadowBlur=30; x.beginPath(); x.arc(S/2,470,178,0,Math.PI*2); x.fillStyle="#0b1020"; x.fill(); x.restore();
+    x.save(); x.beginPath(); x.arc(S/2,470,175,0,Math.PI*2); x.clip(); x.drawImage(av,S/2-175,470-175,350,350); x.restore();
+    x.strokeStyle="rgba(242,194,0,.95)"; x.lineWidth=7; x.beginPath(); x.arc(S/2,470,175,0,Math.PI*2); x.stroke();
+    drawCrest(S-150, 180, 74);
+  } else drawCrest(S/2, 470, 170);
 
   // nome + clube
   x.textAlign="center";
@@ -130,7 +136,7 @@ function openFindYourself(){
     let h=header(c.name)+`<button class="btn sec small" id="fyBack" style="margin-bottom:8px">← Clubes</button>
       <div class="muted center" style="font-size:11px;margin-bottom:8px">Toca no teu nome para gerar o cartão</div>`;
     sq.forEach(p=>{ h+=`<button class="btn sec" data-pid="${p.id}" style="width:100%;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center">
-      <span><span class="pill ${pc(p.pos)}" style="font-size:9px">${p.pos}</span> ${p.name}</span><b style="color:var(--accent)">${ab(p)}</b></button>`; });
+      <span style="display:flex;align-items:center;gap:8px">${typeof avatarSVG==="function"?`<span class="pav" style="width:32px;height:32px">${avatarSVG(p,c,32)}</span>`:""}<span class="pill ${pc(p.pos)}" style="font-size:9px">${p.pos}</span> ${p.name}</span><b style="color:var(--accent)">${ab(p)}</b></button>`; });
     box.innerHTML=h; bindX();
     box.querySelector("#fyBack").onclick=()=>clubs(di);
     box.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>preview(di,cname,+b.dataset.pid));

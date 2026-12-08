@@ -53,16 +53,19 @@ function confettiBurst(container, colors){
 function celebrateOverlay(o){
   const ic=o.kind==="cup"?"🏆":o.kind==="promo"?"⬆️":o.kind==="final"?"🏆":o.kind==="super"?"🏅":"🥇";
   const tie=(typeof me==="function"&&me())?me().c1:"#f5c518";
-  const fig=(typeof coachSVG==="function")?`<div class="cico" style="width:150px;height:196px;margin:0 auto">${coachSVG("celebrate",tie)}</div>`:`<div class="cico">${ic}</div>`;
+  const useScene=(typeof showTrophyScene==="function");
+  const fig=useScene?`<div class="cico ctrophy" style="width:min(360px,86vw);margin:0 auto 4px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.14);font-size:0"></div>`
+    :(typeof coachSVG==="function")?`<div class="cico" style="width:150px;height:196px;margin:0 auto">${coachSVG("celebrate",tie)}</div>`:`<div class="cico">${ic}</div>`;
   const mo=document.createElement("div"); mo.id="celebrate";
-  mo.innerHTML=`<div class="cbox">${fig}<div style="font-size:30px;margin-top:-6px">${ic}</div><div class="ctitle">${o.title||"Conquista!"}</div>${o.sub?`<div class="csub">${o.sub}</div>`:""}
+  mo.innerHTML=`<div class="cbox">${fig}${useScene?"":`<div style="font-size:30px;margin-top:-6px">${ic}</div>`}<div class="ctitle">${o.title||"Conquista!"}</div>${o.sub?`<div class="csub">${o.sub}</div>`:""}
     <button class="btn" id="cbShare" style="min-width:170px;margin-bottom:8px">📸 Partilhar</button>
     <button class="btn sec small" id="cbOk" style="width:100%">Continuar</button></div>`;
   document.body.appendChild(mo);
-  if(animOn())confettiBurst(mo,["#f5c518","#16a34a","#ffffff","#3b8cff"]);
+  if(useScene){ const c=(typeof me==="function"&&me())||{}; try{ showTrophyScene(mo.querySelector(".ctrophy"),{kit:{c1:c.c1,c2:c.c2},kind:o.kind,season:"ÉPOCA "+((typeof G!=="undefined"&&G)?G.season:"")}); }catch(e){} }
+  else if(animOn())confettiBurst(mo,["#f5c518","#16a34a","#ffffff","#3b8cff"]);
   const close=()=>mo.remove();
   mo.querySelector("#cbOk").onclick=close;
-  mo.querySelector("#cbShare").onclick=()=>{ try{ if(typeof shareTrophy==="function")shareTrophy(o.kind); }catch(e){} };
+  mo.querySelector("#cbShare").onclick=()=>{ try{ if(typeof buildTrophyCard==="function")close(); if(typeof shareTrophy==="function")shareTrophy(o.kind); }catch(e){} };
   mo.onclick=e=>{ if(e.target===mo)close(); };
 }
 
@@ -431,6 +434,8 @@ function shareTrophy(kind){
   else if(kind==="cup"){title="TAÇA CONQUISTADA!";sub="Vencedor da Taça";}
   else if(kind==="final"){title="CAMPEÃO DA HONRA!";sub="Finalíssima";}
   else if(kind==="super"){title="SUPERTAÇA!";sub="Campeão da Supertaça";}
+  if(typeof buildTrophyCard==="function"&&typeof _mcModal==="function"){
+    _mcModal("🏆 "+title,()=>buildTrophyCard({kit:{c1:c.c1,c2:c.c2},kind,title,sub,club:c.name,crest:(typeof crestOf==="function"?crestOf(c):null),detail:"Época "+G.season+(G.manager&&G.manager.name?" · Treinador: "+G.manager.name:""),season:"ÉPOCA "+G.season}),"conquista-gestorfutebol.png","Gestor de Futebol — "+title+" · gestorfutebol.pt"); return; }
   doShare(shareCard({c1:c.c1,c2:c.c2,ini:c.short,title,sub,detail:c.name+" · Época "+G.season}),"gestorfutebol.png","Gestor de Futebol — "+title+" · gestorfutebol.pt");
 }
 function rivalCardHtml(){
@@ -501,7 +506,8 @@ function viewHome(){
     const P=G.press, allDone=P.qs.every(q=>q.answered);
     const effChip=eff=>(eff&&eff.length)?eff.map(([ic,dv])=>`<span style="color:${dv>=0?'#16a34a':'#e5484d'};font-size:11px;margin-left:6px">${ic}${dv>0?'+':''}${dv}</span>`).join(""):'<span class="muted" style="font-size:11px;margin-left:6px">sem efeito de maior</span>';
     const ptie=me().c1, pfig=(typeof coachSVG==="function")?`<div style="width:46px;height:60px;flex-shrink:0">${coachSVG("talk",ptie)}</div>`:"";
-    h+=`<div class="card" style="border-color:#3b8cff"><div class="row" style="gap:8px;align-items:center"><h2 style="color:#3b8cff;flex:1">🎤 Conferência de imprensa${P.when==="pre"?" · véspera":" · pós-jogo"}</h2>${pfig}</div>`;
+    const pscene=(typeof pressSceneSVG==="function")?pressSceneSVG(P,me()):"";
+    h+=`<div class="card" style="border-color:#3b8cff"><div class="row" style="gap:8px;align-items:center"><h2 style="color:#3b8cff;flex:1">🎤 Conferência de imprensa${P.when==="pre"?" · véspera":" · pós-jogo"}</h2>${pscene?"":pfig}</div>${pscene}`;
     P.qs.forEach((Q,qi)=>{
       h+=`<div style="margin-bottom:11px">${(Q.orgao&&typeof orgaoLogoHTML==="function")?`<div class="row" style="gap:7px;align-items:center;margin-bottom:5px">${orgaoLogoHTML(Q.orgao,24)}<b style="font-size:12px">${Q.orgao.nome}</b>${Q.orgao.tipo?`<span class="muted" style="font-size:10px">· ${Q.orgao.tipo}</span>`:""}${Q.orgao.jornalista?`<span class="muted" style="font-size:10px">· 🎙 ${Q.orgao.jornalista}</span>`:""}</div>`:""}<div style="font-size:13px;margin-bottom:6px">${Q.q}</div>${Q.pstat?`<div class="muted" style="font-size:11px;margin:-2px 0 6px">📊 ${Q.pstat}</div>`:""}`;
       if(Q.answered)h+=`<div style="font-size:12px"><span style="color:var(--accent)">▸ ${Q.opts[Q.choice].label}</span>${effChip(Q.eff)}</div>`;
@@ -677,7 +683,7 @@ function viewSquad(){
     const tag=susp?('SUSP'+((p.banMatches||0)>1?' '+p.banMatches:'')):inj?('LES '+p.injuredWeeks):'';
     const nearBan=!susp&&((p.yc||0)%5===4);   // a um amarelo da suspensão
     return `<div class="pl" data-detail="${p.id}"><div class="num">${slotPos?`<span class="pill ${posClass(slotPos)}" style="font-size:9px;padding:1px 4px">${slotPos}</span>`:'<span class="muted" style="font-size:9px">Sup</span>'}</div>
-      <div class="rating ${ratingClass(ability(p))}">${ability(p)}</div>
+      ${(typeof avatarSVG==="function"?`<div class="pav">${avatarSVG(p,c,38)}</div>`:"")}<div class="rating ${ratingClass(ability(p))}">${ability(p)}</div>
       <div class="info"><div class="nm">${moraleFace(p)} ${p.name}${p.wantsTalk?' 💬':''}${(p.contractYears||0)<=1?' <span title="último ano de contrato" style="color:var(--red);font-weight:800;font-size:11px">⏳</span>':''}${tag?` <span class="tag" style="color:var(--red);font-weight:800;font-size:11px">${tag}</span>`:''}${nearBan?` <span title="a um amarelo da suspensão" style="font-size:11px">🟨⚠</span>`:''}${p.transferListed?` <span class="tag" style="color:var(--accent);font-weight:800;font-size:11px">LT</span>`:''}</div>
         <div class="sub"><span class="pill ${posClass(p.pos)}">${p.pos}</span> ${p.age}a · ${enHtml(p.energy)} · ${formIcon(p)} · ⭐${avg5(p)!=null?avg5(p):"—"} · ⚽${p.goals}</div></div>
       <span class="muted" style="font-size:18px">›</span></div>`;
@@ -698,7 +704,7 @@ function viewAcademy(){
   const list=A.youth.slice().sort((a,b)=>youthStars(b)-youthStars(a)||ability(b)-ability(a));
   h+=`<div class="card"><h2>Juniores (${A.youth.length})</h2>`;
   if(!list.length)h+=`<div class="muted" style="font-size:13px">Sem jovens de momento. Aparecem no "Dia da formação", no início de cada época.</div>`;
-  else h+=`<div class="plist">`+list.map(p=>`<div class="pl" data-youth="${p.id}"><div class="rating ${ratingClass(ability(p))}">${ability(p)}</div>
+  else h+=`<div class="plist">`+list.map(p=>`<div class="pl" data-youth="${p.id}">${(typeof avatarSVG==="function"?`<div class="pav">${avatarSVG(p,me(),38)}</div>`:"")}<div class="rating ${ratingClass(ability(p))}">${ability(p)}</div>
       <div class="info"><div class="nm">${p.name}${p.onLoan?' <span class="tag" style="color:var(--blue);font-weight:800;font-size:11px">EMPRÉSTIMO</span>':''}</div>
         <div class="sub"><span class="pill ${posClass(p.pos)}">${p.pos}</span> ${p.age}a · pot. <span style="color:var(--accent)">${stars(youthStars(p))}</span></div></div>
       <span class="muted" style="font-size:18px">›</span></div>`).join("")+`</div>`;
@@ -710,7 +716,7 @@ function openYouth(id){
   const mo=document.createElement("div");mo.className="modal";const abil=ability(p);
   const attrRows=ATTRS.filter(([k])=>k!=="gr"||p.pos==="GR").map(([k,label])=>{const v=p.attrs[k]||1;return `<div class="attr"><span class="an">${label}</span><span class="abar"><i style="width:${v/20*100}%;background:${attrColor(v)}"></i></span><span class="av">${v}</span></div>`;}).join("");
   mo.innerHTML=`<div class="box"><button class="close" id="yClose">✕</button>
-    <div class="row" style="gap:10px;margin-bottom:4px"><div class="rating ${ratingClass(abil)}" style="width:44px;height:44px;font-size:18px">${abil}</div>
+    <div class="row" style="gap:10px;margin-bottom:4px">${typeof avatarSVG==="function"?`<div class="pavbig">${avatarSVG(p,me(),72)}</div>`:""}<div class="rating ${ratingClass(abil)}" style="width:44px;height:44px;font-size:18px">${abil}</div>
       <div><div style="font-weight:800;font-size:16px">${p.name}</div>
       <div class="muted" style="font-size:12px"><span class="pill ${posClass(p.pos)}">${p.pos}</span> ${POS_NAME[p.pos]} · ${p.age} anos</div></div></div>
     <div class="muted" style="font-size:12px;margin:8px 0">Potencial: <span style="color:var(--accent)">${stars(youthStars(p))}</span> · Valor ~ ${money(p.value)}${p.onLoan?' · <span style="color:var(--blue)">emprestado esta época</span>':''}</div>
@@ -736,7 +742,7 @@ function openPlayer(pid){
     return `<div class="attr"><span class="an">${label}</span><span class="abar"><i style="width:${v/20*100}%;background:${attrColor(v)}"></i></span><span class="av">${v}</span></div>`;
   }).join("");
   mo.innerHTML=`<div class="box"><button class="close" id="pClose">✕</button>
-    <div class="row" style="gap:10px;margin-bottom:4px"><div class="rating ${ratingClass(abil)}" style="width:44px;height:44px;font-size:18px">${abil}</div>
+    <div class="row" style="gap:10px;margin-bottom:4px">${typeof avatarSVG==="function"?`<div class="pavbig">${avatarSVG(p,c,72)}</div>`:""}<div class="rating ${ratingClass(abil)}" style="width:44px;height:44px;font-size:18px">${abil}</div>
       <div><div style="font-weight:800;font-size:16px">${moraleFace(p)} ${p.name}</div>
       <div class="muted" style="font-size:12px"><span class="pill ${posClass(p.pos)}">${p.pos}</span> ${POS_NAME[p.pos]}</div></div></div>
     <div class="grid2" style="margin:10px 0">
@@ -1114,8 +1120,10 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   const evBox=mo.querySelector("#liveEv"),scoreEl=mo.querySelector("#liveScore"),minEl=mo.querySelector("#liveMin"),goalBanner=mo.querySelector("#goalBanner");
   const tlFill=mo.querySelector("#liveTLfill"),tlEl=mo.querySelector("#liveTL"),momH=mo.querySelector("#liveMomH"),momA=mo.querySelector("#liveMomA"),commentEl=mo.querySelector("#liveComment"),animEl=mo.querySelector("#liveAnim");
   function hideAnim(){ if(animEl){ if(animEl._raT)clearTimeout(animEl._raT); animEl.hidden=true; animEl.innerHTML=""; } }
-  function showAnim(kind,branch,side){ if(typeof showRelatoAnim!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnim(animEl,kind,branch,cl&&cl.c1,{kit:cl?{c1:cl.c1,c2:cl.c2}:null,opp:op?{c1:op.c1,c2:op.c2}:null}); }
-  function showAnimType(type){ if(typeof showRelatoAnimType!=="function"||!animEl||!type)return; showRelatoAnimType(animEl,type,home.c1,{kit:{c1:home.c1,c2:home.c2},opp:{c1:away.c1,c2:away.c2}}); }
+  const animEnv=Object.assign({},st.pitch||{},{tier:home.tier});   // piso, tempo, dia/noite e bancada nas cenas
+  function showAnim(kind,branch,side){ if(typeof showRelatoAnim!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnim(animEl,kind,branch,cl&&cl.c1,{kit:cl?{c1:cl.c1,c2:cl.c2}:null,opp:op?{c1:op.c1,c2:op.c2}:null,env:animEnv}); }
+  function showAnimSide(type,side,data){ if(typeof showRelatoAnimType!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnimType(animEl,type,cl.c1,{kit:{c1:cl.c1,c2:cl.c2},opp:{c1:op.c1,c2:op.c2},env:animEnv,data}); }
+  function showAnimType(type){ if(typeof showRelatoAnimType!=="function"||!animEl||!type)return; showRelatoAnimType(animEl,type,home.c1,{kit:{c1:home.c1,c2:home.c2},opp:{c1:away.c1,c2:away.c2},env:animEnv}); }
   const fieldEl=mo.querySelector("#liveField"); let mp=null;
   if(fieldEl && typeof buildMiniPitch==="function" && animOn()){ mp=buildMiniPitch(fieldEl,{ key:(st.pitch&&st.pitch.key)||"relva", night:!!(st.pitch&&st.pitch.night), crowd:(st.pitch&&st.pitch.crowd!=null)?st.pitch.crowd:0.4, homeC1:home.c1, homeC2:home.c2, awayC1:away.c1, awayC2:away.c2 }); mp.setAnim(animOn());
     if(mp && (isDerby(home.gid,away.gid)||cup||Math.random()<0.15)){ setTimeout(()=>{ if(mp)mp.tifo("H"); },700); } } else if(fieldEl){ fieldEl.style.display="none"; }
@@ -1138,7 +1146,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   function setComment(txt,hold){commentEl.style.opacity=0;setTimeout(()=>{commentEl.textContent=txt;commentEl.style.opacity=1;},110);commentHold=hold||0;}
   function colorFlash(side){const cl=side==="H"?home:away,f=mo.querySelector("#goalFlash");f.style.background=`radial-gradient(circle at 50% 38%, ${cl.c1}, transparent 70%)`;f.classList.remove("show");void f.offsetWidth;f.classList.add("show");}
   function goalCelebrate(side,nm,m){const _gc=side==="H"?home:away, _box=mo.querySelector(".live-box");
-    const _scene=(typeof showGoalScene==="function"&&_box)?showGoalScene(_box,{kit:{c1:_gc.c1,c2:_gc.c2},name:nm,minute:(m!=null?liveDispMin(st,m):""),score:home.short+" "+st.hg+" - "+st.ag+" "+away.short,user:(!userSide||side===userSide)}):false;   // ecrã do golo ilustrado (com animações ligadas)
+    const _scene=(typeof showGoalScene==="function"&&_box)?showGoalScene(_box,{kit:{c1:_gc.c1,c2:_gc.c2},name:nm,minute:(m!=null?liveDispMin(st,m):""),score:home.short+" "+st.hg+" - "+st.ag+" "+away.short,user:(!userSide||side===userSide),env:Object.assign({},st.pitch||{},{tier:home.tier})}):false;   // ecrã do golo ilustrado (com animações ligadas)
     if(!_scene){goalBanner.innerHTML=`⚽ GOLO!<div class="gb-sc">${nm}</div>`;goalBanner.classList.remove("show");void goalBanner.offsetWidth;goalBanner.classList.add("show");}colorFlash(side);if(scoreEl.animate)scoreEl.animate([{transform:"scale(1)"},{transform:"scale(1.4)"},{transform:"scale(1)"}],{duration:500});sndCheer();vib([40,30,90]);
     const box=mo.querySelector(".live-box");
     if(box && animOn()){ box.classList.remove("shake");void box.offsetWidth;box.classList.add("shake"); }
@@ -1169,16 +1177,16 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       scorers[e.side].push({n:lastName(realName)+(own?" (ag)":""),m});refreshScorers();
       if(userSide){ if(!own&&e.side===userSide){bumpR(e.scorer,1.3);if(mk[e.scorer])mk[e.scorer].g++;} else if(own&&e.ogSide===userSide)bumpR(e.ogPid,-1.0); else if(e.side!==userSide)concedePenalty(); }
       setComment("GOLO do "+nameOf(e.side)+"! "+nm,4);pauseUntil=Date.now()+2600; if(mp){mp.goal(e.side);mp.cheer(e.side,true);mp.celebrate(e.side);} }
-    else if(e.type==="yellow"){ addEvLine(e.side,"🟨",{m,name:nameByPid(e.side,e.pid)});tlDot(m,"#f2c200"); if(userSide&&e.side===userSide){bumpR(e.pid,-0.3);if(mk[e.pid])mk[e.pid].yc=true;} setComment("Amarelo — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; }
+    else if(e.type==="yellow"){ addEvLine(e.side,"🟨",{m,name:nameByPid(e.side,e.pid)});tlDot(m,"#f2c200"); if(userSide&&e.side===userSide){bumpR(e.pid,-0.3);if(mk[e.pid])mk[e.pid].yc=true;} setComment("Amarelo — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; if(!seqActive)showAnimSide("yellow",e.side); }
     else if(e.type==="red"){ addEvLine(e.side,"🟥",{m,name:nameByPid(e.side,e.pid)+(e.second?" (2º amarelo)":"")});tlDot(m,"#ef4657"); if(userSide&&e.side===userSide){bumpR(e.pid,-1.3);if(mk[e.pid])mk[e.pid].red=true;} setComment("Vermelho para o "+nameOf(e.side)+"! "+nameByPid(e.side,e.pid),4);pauseUntil=Date.now()+2000; }
-    else if(e.type==="disallowed"){ addEvLine(e.side,"🚫",{m,name:"golo anulado"});stat[e.side].sot++;setComment("Golo anulado ao "+nameOf(e.side)+"!",3);pauseUntil=Date.now()+1700; }
+    else if(e.type==="disallowed"){ addEvLine(e.side,"🚫",{m,name:"golo anulado"});stat[e.side].sot++;setComment("Golo anulado ao "+nameOf(e.side)+"!",3);pauseUntil=Date.now()+1700; if(!seqActive)showAnimSide("offside",e.side); }
     else if(e.type==="penmiss"){ if(mp)mp.cheer(e.side,false); addEvLine(e.side,"❌",{m,name:nameByPid(e.side,e.pid)+" — penálti falhado"});stat[e.side].sh++;stat[e.side].sot++; if(userSide&&e.side===userSide)bumpR(e.pid,-0.8); setComment("Penálti falhado — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),3);pauseUntil=Date.now()+1800; }
     else if(e.type==="fkmiss"){ addEvLine(e.side,"🧱",{m,name:nameByPid(e.side,e.pid)+" — livre desperdiçado"});stat[e.side].sh++; setComment("Livre desperdiçado — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; }
     else if(e.type==="sub"){ const outN=lastName(nameByPid(e.side,e.outId)), inN=lastName(nameByPid(e.side,e.inId));
       addEvLine(e.side,"🔁",{m,name:"sai "+outN+", entra "+inN});tlDot(m,"#3b8cff");
       if(userSide&&e.side===userSide){ if(mk[e.outId])mk[e.outId].off=true; mk[e.inId]={g:0,yc:false,red:false,on:true,off:false}; if(liveR[e.inId]==null)liveR[e.inId]=6.0; }
       const capLine=(userSide&&e.side===userSide&&G.roles&&e.outId===G.roles.captain&&typeof relatoCaptainSub==="function")?relatoCaptainSub():null;
-      setComment(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN), capLine?2:1); }
+      setComment(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN), capLine?2:1); if(!seqActive&&animEl&&animEl.hidden)showAnimSide("sub",e.side,{in:inN,out:outN}); }
     if(userSide)renderSquad(false);
   }
   function aiSubTry(side){ const r=aiMaybeSub(st,side); if(r)processEvent({m:st.minute,side,type:"sub",outId:r.outId,inId:r.inId}); }
@@ -1334,7 +1342,13 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   function startTimer(){ if(timer)clearInterval(timer); timer=setInterval(loopTick, Math.round(240/speed)); }   // intervalo do relógio conforme a velocidade
   const spdBtn=mo.querySelector("#liveSpeed");
   if(spdBtn){ spdBtn.textContent=speed+"×"; spdBtn.onclick=()=>{ speed=speed>=3?1:speed+1; spdBtn.textContent=speed+"×"; startTimer(); }; }
-  showPhase("Início");sndWhistle(1);vib([30]);pauseUntil=Date.now()+1100;
+  const kickoff=()=>{ if(!mo.parentNode)return; showPhase("Início");sndWhistle(1);vib([30]);pauseUntil=Date.now()+1100; };
+  const _wBox=mo.querySelector(".live-box");
+  if(typeof showWalkout==="function"&&_wBox&&animOn()){                 // entrada em campo (~3s, toca para saltar)
+    pauseUntil=Date.now()+60000;
+    const big=isDerby(home.gid,away.gid)||Math.random()<0.15;
+    showWalkout(_wBox,{home:{c1:home.c1,c2:home.c2,short:home.short},away:{c1:away.c1,c2:away.c2,short:away.short},env:Object.assign({},st.pitch||{},{tier:home.tier}),tifo:big,label:(st.compLabel||""),onDone:kickoff});
+  } else kickoff();
   if(userSide && G.capMood && G.capMood.protest){                         // protesto raro: 1º minuto quase parados
     liveApplyTalk(st,-0.25,2); G.capMood.protest=false; try{save();}catch(e){}
     setTimeout(()=>{ if(mo.parentNode)setComment("Protesto no relvado: os jogadores do "+(userSide==="H"?home.name:away.name)+" quase não se mexem no primeiro minuto, em apoio ao capitão.",3); },350);
@@ -1351,7 +1365,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
     let hadEvent=batch.length>0;
     if(batch.length){ evQueue.push(...batch); drainQueue(); }
     if(aiSide && !seqActive)aiWins.forEach(wm=>{ if(!aiWinUsed[wm] && minute>=wm && st.maxMin>=wm){ aiWinUsed[wm]=true; if(Math.random()<0.8)aiSubTry(aiSide); } });
-    if(pres){if(Math.random()<0.5)stat[pres].sh++;if(Math.random()<0.22)stat[pres].sot++;if(Math.random()<0.14)stat[pres].cor++;
+    if(pres){if(Math.random()<0.5)stat[pres].sh++;if(Math.random()<0.22)stat[pres].sot++;if(Math.random()<0.14){stat[pres].cor++; if(!seqActive&&!commentHold&&animEl&&animEl.hidden&&Math.random()<0.4){ showAnimSide("corner",pres); setComment("Canto para o "+nameOf(pres)+"…",1); }}
       if(userSide&&pres===userSide){const ids=st[userSide].line.filter(id=>{const p=userClub.squad.find(x=>x.id===id);return p&&GROUP[p.pos]!=="GK";});if(ids.length)bumpR(pick(ids),0.05);}}
     if(userSide)renderSquad(false);
     if(commentHold>0)commentHold--;

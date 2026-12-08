@@ -71,7 +71,7 @@ function maybeNewspaper(st, r){
       paper:_npPaper(), moment,
       home, away, uSide, uClub, oppClub,
       hg:r.hg, ag:r.ag, uGF, uGA, diff, derby,
-      topScorer: topScorer?topScorer.name:null, topGoals:tg,
+      topScorer: topScorer?topScorer.name:null, topScorerP: topScorer||null, topGoals:tg,
       streakNoWin:snw, streakW:(G&&G.streakW)||0, streakU:(G&&G.streakU)||0,
       pos, divName,
       season:(typeof G!=="undefined"&&G)?G.season:1,
@@ -270,7 +270,8 @@ async function genNewspaper(info){
   const quoteLines=wrap('"'+T.quote+'"',"italic 30px "+SERIF,colW-24);
   const quoteH=quoteLines.length*40+70;
   const colCap=Math.floor((footTop-y-10)/blh);
-  _npBodyRender(x, {lines, colX, colW, colCap, startY:y, blh, bodyFont, INK, acc, SERIF, quoteLines, quoteH, footTop, MUT, who:T.who});
+  const _ph=(info.topScorerP&&typeof avatarImage==="function")?await avatarImage(info.topScorerP,info.uClub,400):null;   // "foto" do marcador (boneco)
+  _npBodyRender(x, {lines, colX, colW, colCap, startY:y, blh, bodyFont, INK, acc, SERIF, quoteLines, quoteH, footTop, MUT, who:T.who, photo:_ph?{img:_ph,cap:info.topScorerP.name+(info.topGoals>1?", autor de "+info.topGoals+" golos":", autor do golo")}:null});
 
   // ---- rodapé ----
   x.fillStyle=acc; x.fillRect(0, H-96, W, 96);
@@ -283,7 +284,7 @@ async function genNewspaper(info){
 
 /* corpo em 2 colunas, com drop cap e caixa de citação na coluna direita */
 function _npBodyRender(x, o){
-  const {lines, colX, colW, colCap, startY, blh, bodyFont, INK, acc, SERIF, quoteLines, quoteH, footTop, MUT, who}=o;
+  const {lines, colX, colW, colCap, startY, blh, bodyFont, INK, acc, SERIF, quoteLines, quoteH, footTop, MUT, who, photo}=o;
   const SANS="Arial, Helvetica, sans-serif";
   x.textAlign="left";
   let idx=0;
@@ -305,6 +306,14 @@ function _npBodyRender(x, o){
   }
   // coluna 1 — citação em cima, depois texto
   let qy=startY+10;
+  if(photo&&photo.img){                                   // foto (boneco) do marcador no topo da 2ª coluna
+    const ph=Math.min(240,colW*.62), py=startY+2;
+    x.fillStyle="#d9d2c3"; x.fillRect(colX[1],py,colW,ph);
+    x.drawImage(photo.img, colX[1]+(colW-ph)/2, py, ph, ph);
+    x.strokeStyle=INK; x.lineWidth=2; x.strokeRect(colX[1],py,colW,ph);
+    x.fillStyle=MUT; x.font="italic 20px "+SERIF; x.fillText(photo.cap, colX[1], py+ph+26);
+    qy=py+ph+46;
+  }
   // caixa de citação
   x.fillStyle=acc; x.fillRect(colX[1], qy, 6, quoteH-24);
   x.fillStyle=INK; let ly=qy+34;

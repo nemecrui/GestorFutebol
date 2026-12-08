@@ -29,7 +29,10 @@ function relatoAnimType(kind, branch){
     if(kind==="counter")  return "counter_goal";
     return "goal";
   }
-  if(branch==="save" || branch==="wall" || branch==="cleared") return (kind==="penalty") ? "pk_save" : "save";
+  if(branch==="disallowed"||branch==="mistake") return "offside";
+  if(branch==="cleared") return "block";
+  if(branch==="save" && kind==="header") return "punch";
+  if(branch==="save" || branch==="wall") return (kind==="penalty") ? "pk_save" : "save";
   if(branch==="post") return "post";
   if(branch==="out" || branch==="miss") return "out";
   return null; // golo anulado, 2º amarelo, etc. → sem animação
@@ -167,7 +170,8 @@ function _raFigure(parent,kit,opts){
   P.ua1=seg(kit.c1,5); P.cf1=_raEl("line",{stroke:kit.c2,"stroke-width":5,"stroke-linecap":"butt",opacity:.9},g); P.fa1=seg(kit.skin,4.1);
   P.hn1=_raEl("circle",{r:kit.gloves?3.2:2.6,fill:kit.gloves||kit.skin,stroke:OL,"stroke-width":.9},g);
   if(kit.gloves)P.hn2.setAttribute("r",3.2);
-  if(opts.card){ P.card=_raEl("rect",{x:-3,y:-11,width:7,height:10,rx:1,fill:"#ef4444",stroke:"#7f1d1d","stroke-width":.8},g); P.cardGlow=_raEl("circle",{r:12,fill:"#ef4444",opacity:0},g); g.insertBefore(P.cardGlow,P.card); }
+  if(opts.card){ const cc=opts.card===true?"#ef4444":opts.card; P.card=_raEl("rect",{x:-3,y:-11,width:7,height:10,rx:1,fill:cc,stroke:_raMix(cc,"#000",.45),"stroke-width":.8},g); P.cardGlow=_raEl("circle",{r:12,fill:cc,opacity:0},g); g.insertBefore(P.cardGlow,P.card); }
+  if(opts.flag){ P.card=_raEl("g",null,g); _raEl("line",{x1:0,y1:2,x2:0,y2:-16,stroke:"#111","stroke-width":1.1},P.card); _raEl("rect",{x:0,y:-16,width:9,height:7,fill:"#facc15",stroke:"#111","stroke-width":.6},P.card); _raEl("rect",{x:0,y:-16,width:4.5,height:3.5,fill:"#ef4444"},P.card); _raEl("rect",{x:4.5,y:-12.5,width:4.5,height:3.5,fill:"#ef4444"},P.card); P.cardGlow=_raEl("circle",{r:1,opacity:0},g); }
   if(opts.bag){ P.bag=_raEl("rect",{x:-4,y:0,width:9,height:7,rx:1.4,fill:"#ef4444",stroke:OL,"stroke-width":.9},g); _raEl("path",{d:"M0.5 1.5v4M-1.5 3.5h4",stroke:"#fff","stroke-width":1.3},g); }
   const ln=(pr,a,b)=>{ for(const e of pr){ e.setAttribute("x1",a[0].toFixed(2)); e.setAttribute("y1",a[1].toFixed(2)); e.setAttribute("x2",b[0].toFixed(2)); e.setAttribute("y2",b[1].toFixed(2)); } };
   const D=Math.PI/180, dir=a=>[Math.sin(a*D),Math.cos(a*D)], add=(p,d,l)=>[p[0]+d[0]*l,p[1]+d[1]*l];
@@ -228,38 +232,81 @@ function _raBall(parent){
 const _RA_GOAL={x1:152,x2:282,top:66,gy:118};   // baliza (vista de frente, ao fundo)
 function _raDepth(y){ return _raClamp(0.62+(y-118)/32*0.33,0.5,1.08); }
 let _RA_UID=0;
+/* ambiente do jogo (st.pitch + escalão): céu, bancada, piso e chuva */
+function _raEnv(env){
+  env=env||{};
+  const night=env.night!=null?!!env.night:true, clima=env.clima||"sol", key=env.key||"relva";
+  const crowd=env.crowd!=null?env.crowd:0.6, tier=env.tier!=null?env.tier:1;
+  const ground = (tier>=2 && crowd<0.42) ? "muro" : (crowd<0.5||tier>=2) ? "pequena" : "grande";
+  return {night, clima, key, crowd, tier, ground, rain:clima==="chuva"};
+}
+const _RA_LOCAIS=["CAFÉ CENTRAL","TALHO SILVA","PADARIA ROSA","AUTO REPARAÇÕES","FARMÁCIA NOVA","SNACK-BAR O AMIGO","MÓVEIS DO MINHO","MERCEARIA DA PRAÇA"];
+function _raSkySVG(E,U,W,H){
+  if(E.night) return `<linearGradient id="raSky${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070d1d"/><stop offset="1" stop-color="#14284d"/></linearGradient>`;
+  if(E.rain) return `<linearGradient id="raSky${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5563"/><stop offset="1" stop-color="#8b96a5"/></linearGradient>`;
+  if(E.clima==="nublado") return `<linearGradient id="raSky${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f8ea3"/><stop offset="1" stop-color="#c7d0db"/></linearGradient>`;
+  return `<linearGradient id="raSky${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8fd9"/><stop offset="1" stop-color="#a9d8f5"/></linearGradient>`;
+}
+function _raClouds(E,R,W,y0){ if(E.night)return ""; const n=E.clima==="sol"?2:5, col=E.rain?"#6b7280":(E.clima==="nublado"?"#e5e7eb":"#ffffff");
+  let s=""; for(let i=0;i<n;i++){ const x=R()*W, y=y0+R()*10, k=.7+R()*.8; s+=`<g opacity="${E.clima==="sol"?.85:.9}" fill="${col}"><ellipse cx="${x}" cy="${y}" rx="${16*k}" ry="${5*k}"/><ellipse cx="${x+8*k}" cy="${y-3*k}" rx="${10*k}" ry="${6*k}"/><ellipse cx="${x-9*k}" cy="${y-1*k}" rx="${8*k}" ry="${4.5*k}"/></g>`; }
+  return s; }
 function _raStageSVG(kitA,kitB,opts){
-  opts=opts||{}; const R=_raRng(opts.seed||17), G=_RA_GOAL, U="r"+(++_RA_UID);
-  let crowd="";
-  const rows=[[27,1.45,4.3],[34,1.6,4.6],[41,1.75,4.9],[48,1.9,5.2],[55,2.05,5.5],[62,2.2,5.8]];
+  opts=opts||{}; const R=_raRng(opts.seed||17), G=_RA_GOAL, U="r"+(++_RA_UID), E=_raEnv(opts.env);
   const pal=[kitA.c1,kitA.c1,kitA.c2,kitB.c1,"#e9edf4","#334155","#94a3b8",kitA.c1];
-  rows.forEach((rw,i)=>{ let r=`<g class="crow" data-i="${i}">`;
-    for(let x=4+R()*3;x<298;x+=rw[2]+R()*1.4){ if(R()<.12)continue; const c=pal[Math.floor(R()*pal.length)], sk=_RA_SKIN[Math.floor(R()*_RA_SKIN.length)];
-      r+=`<circle cx="${x.toFixed(1)}" cy="${(rw[0]+R()*1.2).toFixed(1)}" r="${rw[1]}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.05).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>`; }
-    crowd+=r+"</g>"; });
-  const board=(txt,col,cls,vis)=>`<text class="${cls}" x="150" y="84.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="7.4" letter-spacing="1.6" fill="${col}" ${vis?"":'visibility="hidden"'}>${txt}</text>`;
-  const pitchBands=[[86,96,"#1d7a3c"],[96,107,"#228645"],[107,119,"#1d7a3c"],[119,133,"#228645"],[133,149,"#1d7a3c"],[149,166,"#228645"]].map(b=>`<rect x="0" y="${b[0]}" width="300" height="${b[1]-b[0]+.5}" fill="${b[2]}"/>`).join("");
+  const person=(x,y,r,c,sk,arm)=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${(y-r*1.05).toFixed(1)}" r="${(r*.62).toFixed(2)}" fill="${sk}"/>${arm?`<line x1="${(x+r*.7).toFixed(1)}" y1="${(y-r*.2).toFixed(1)}" x2="${(x+r*1.3).toFixed(1)}" y2="${(y-r*2).toFixed(1)}" stroke="${sk}" stroke-width="${(r*.5).toFixed(2)}" stroke-linecap="round"/>`:""}`;
+  let back="", crowd="", boards="";
+  if(E.ground==="grande"||E.ground==="pequena"){
+    const big=E.ground==="grande", top=big?22:40, rows=big?[[27,1.45,4.3],[34,1.6,4.6],[41,1.75,4.9],[48,1.9,5.2],[55,2.05,5.5],[62,2.2,5.8]]:[[46,1.7,4.8],[53,1.95,5.3],[61,2.2,5.8]];
+    const skip=big?Math.max(.06,.9-E.crowd*1.25):Math.max(.25,1-E.crowd*1.35);
+    if(!big) back+=`<g opacity=".9">${_raHills(R)}</g>`;
+    back+=`<path d="M0 ${top} L300 ${top} L300 74 L0 74Z" fill="url(#raStand${U})"/>`+rows.map(rw=>`<line x1="0" y1="${rw[0]+2.4}" x2="300" y2="${rw[0]+2.4}" stroke="#0b1120" stroke-width=".8" opacity=".7"/>`).join("");
+    if(!big) back+=`<path d="M0 ${top} L300 ${top}" stroke="#94a3b8" stroke-width="1.2"/><g fill="#475569">${[30,90,150,210,270].map(x=>`<rect x="${x-1}" y="${top-12}" width="2" height="12"/>`).join("")}</g><path d="M0 ${top-12} L300 ${top-12}" stroke="#64748b" stroke-width="2.4"/>`;
+    rows.forEach((rw,i)=>{ let r=`<g class="crow">`; for(let x=4+R()*3;x<298;x+=rw[2]+R()*1.4){ if(R()<skip)continue; r+=person(x,rw[0]+R()*1.2,rw[1],pal[Math.floor(R()*pal.length)],_RA_SKIN[Math.floor(R()*6)],false); } crowd+=r+"</g>"; });
+    boards=`<rect x="0" y="73" width="300" height="2" fill="#0a0f1a"/><rect x="0" y="75" width="300" height="12" fill="#0b1324"/><rect x="0" y="75" width="300" height="1" fill="#26324d"/>
+      <g class="boards"><text class="bdN" x="150" y="84.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="7.4" letter-spacing="1.6" fill="#34d399">GESTOR DE FUTEBOL · GESTORFUTEBOL.PT · GESTOR DE FUTEBOL</text>
+      <text class="bdG" x="150" y="84.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="7.4" letter-spacing="1.6" fill="${_raLum(kitA.c1)<0.18?"#f2c200":kitA.c1}" visibility="hidden">GOLO! · GOLO! · GOLO! · GOLO! · GOLO!</text></g>`;
+  } else {
+    // campo pequeno: muro, rede, árvores e casas, meia dúzia de adeptos encostados ao muro
+    back+=_raHills(R)+_raVillage(R,E);
+    let c=`<g class="crow">`; const n=6+Math.round(E.crowd*22);
+    for(let i=0;i<n;i++){ const x=8+R()*284; c+=person(x,66+R()*2,2.6,pal[Math.floor(R()*pal.length)],_RA_SKIN[Math.floor(R()*6)],R()<.2); }
+    if(E.rain){ const x=60+R()*180; c+=`<path d="M${x-7} 58 Q${x} 50 ${x+7} 58Z" fill="#1f2937"/><line x1="${x}" y1="58" x2="${x}" y2="66" stroke="#1f2937" stroke-width=".8"/>`; }
+    crowd=c+"</g>";
+    const L=_RA_LOCAIS.slice().sort(()=>R()-.5);
+    boards=`<rect x="0" y="70" width="300" height="17" fill="#d6d3cb"/><rect x="0" y="70" width="300" height="1.6" fill="#a8a29e"/>
+      ${[[6,L[0],"#b91c1c"],[78,L[1],"#1d4ed8"],[152,L[2],"#15803d"],[226,L[3],"#a16207"]].map(b=>`<rect x="${b[0]}" y="72.5" width="68" height="12" rx="1" fill="${b[2]}"/><text x="${b[0]+34}" y="80.8" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="5.6" fill="#fff">${b[1]}</text>`).join("")}
+      <g class="boards"></g>`;
+  }
+  // piso
+  let pitch="";
+  const bandsY=[[86,96],[96,107],[107,119],[119,133],[133,149],[149,166]];
+  if(E.key==="sand"){ pitch=bandsY.map((b,i)=>`<rect x="0" y="${b[0]}" width="300" height="${b[1]-b[0]+.5}" fill="${i%2?"#b88a52":"#a97c47"}"/>`).join("");
+    for(let i=0;i<26;i++)pitch+=`<ellipse cx="${(R()*300).toFixed(0)}" cy="${(88+R()*76).toFixed(0)}" rx="${(4+R()*14).toFixed(1)}" ry="${(1+R()*3).toFixed(1)}" fill="${R()<.5?"#c79a5b":"#8f6a39"}" opacity=".45"/>`;
+    for(let i=0;i<6;i++)pitch+=`<ellipse cx="${(R()*300).toFixed(0)}" cy="${(90+R()*70).toFixed(0)}" rx="${(3+R()*5).toFixed(1)}" ry="${(1+R()*2).toFixed(1)}" fill="#5f7a3a" opacity=".45"/>`; }
+  else { const g1=E.key==="relva_gasta"?"#4f7a3a":E.key==="mud"?"#3f5f2e":"#1d7a3c", g2=E.key==="relva_gasta"?"#5a8742":E.key==="mud"?"#47693a":"#228645";
+    pitch=bandsY.map((b,i)=>`<rect x="0" y="${b[0]}" width="300" height="${b[1]-b[0]+.5}" fill="${i%2?g2:g1}"/>`).join("");
+    if(E.key==="relva_gasta"){ [[215,122,40,6],[150,140,26,5],[226,146,18,4]].forEach(z=>{ for(let i=0;i<4;i++)pitch+=`<ellipse cx="${(z[0]+(R()-.5)*z[2]).toFixed(0)}" cy="${(z[1]+(R()-.5)*z[3]*2).toFixed(0)}" rx="${(z[2]*.35+R()*8).toFixed(1)}" ry="${(z[3]*.6+R()*2).toFixed(1)}" fill="#7a5a33" opacity=".38"/>`; }); }
+    if(E.key==="mud"){ for(let i=0;i<14;i++)pitch+=`<ellipse cx="${(R()*300).toFixed(0)}" cy="${(90+R()*74).toFixed(0)}" rx="${(6+R()*16).toFixed(1)}" ry="${(1.5+R()*3.5).toFixed(1)}" fill="${R()<.6?"#5a4a2c":"#3e3320"}" opacity=".55"/>`;
+      for(let i=0;i<5;i++)pitch+=`<ellipse cx="${(R()*300).toFixed(0)}" cy="${(100+R()*60).toFixed(0)}" rx="${(5+R()*9).toFixed(1)}" ry="${(1+R()*2).toFixed(1)}" fill="#6b8fb8" opacity=".45"/>`; } }
+  const lineOp=E.key==="sand"?.35:.62;
+  const flood=E.night?`<ellipse cx="24" cy="10" rx="46" ry="26" fill="url(#raFlood${U})"/><ellipse cx="276" cy="10" rx="46" ry="26" fill="url(#raFlood${U})"/>`:(!E.rain&&E.clima==="sol"?`<circle cx="250" cy="14" r="8" fill="#fff7c2" opacity=".9"/><circle cx="250" cy="14" r="16" fill="#fff7c2" opacity=".25"/>`:"");
+  const towers=E.ground!=="muro"?`<g stroke="#2b3650" stroke-width="1.4"><line x1="24" y1="10" x2="24" y2="30"/><line x1="276" y1="10" x2="276" y2="30"/></g>
+    <g fill="${E.night?"#fffbe6":"#cbd5e1"}">${[0,1,2].map(i=>[0,1,2,3].map(j=>`<rect x="${15+j*4.6}" y="${4+i*3.2}" width="3.6" height="2.4" rx=".5"/><rect x="${267+j*4.6}" y="${4+i*3.2}" width="3.6" height="2.4" rx=".5"/>`).join("")).join("")}</g>`:"";
   const mesh=`<pattern id="raMesh${U}" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 0L5 5M5 0L0 5" stroke="#ffffff" stroke-width=".45" opacity=".5"/></pattern>`;
+  const shade=E.night?`<rect x="0" y="86" width="300" height="79" fill="#0a1430" opacity=".18"/>`:(E.rain||E.clima==="nublado"?`<rect x="0" y="86" width="300" height="79" fill="#475569" opacity=".12"/>`:"");
   return `<svg viewBox="0 0 300 165" xmlns="${_RA_NS}">
-  <defs>${mesh}
-    <linearGradient id="raSky${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070d1d"/><stop offset="1" stop-color="#14284d"/></linearGradient>
+  <defs>${mesh}${_raSkySVG(E,U)}
     <radialGradient id="raFlood${U}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff8d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff8d6" stop-opacity="0"/></radialGradient>
     <radialGradient id="raPitchLight${U}" cx="50%" cy="0%" r="80%"><stop offset="0" stop-color="#ffffff" stop-opacity=".10"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="raStand${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2338"/><stop offset="1" stop-color="#0f1626"/></linearGradient>
+    <linearGradient id="raStand${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${E.night?"#1a2338":"#3b4458"}"/><stop offset="1" stop-color="${E.night?"#0f1626":"#252c3b"}"/></linearGradient>
   </defs>
   <rect width="300" height="165" fill="url(#raSky${U})"/>
-  <ellipse cx="24" cy="10" rx="46" ry="26" fill="url(#raFlood${U})"/><ellipse cx="276" cy="10" rx="46" ry="26" fill="url(#raFlood${U})"/>
-  <g stroke="#2b3650" stroke-width="1.4"><line x1="24" y1="10" x2="24" y2="30"/><line x1="276" y1="10" x2="276" y2="30"/></g>
-  <g fill="#fffbe6">${[0,1,2].map(i=>[0,1,2,3].map(j=>`<rect x="${15+j*4.6}" y="${4+i*3.2}" width="3.6" height="2.4" rx=".5"/><rect x="${267+j*4.6}" y="${4+i*3.2}" width="3.6" height="2.4" rx=".5"/>`).join("")).join("")}</g>
-  <path d="M0 22 L300 22 L300 74 L0 74Z" fill="url(#raStand${U})"/>
-  ${[30,37,44,51,58,65].map(y=>`<line x1="0" y1="${y+2.4}" x2="300" y2="${y+2.4}" stroke="#0b1120" stroke-width=".8" opacity=".7"/>`).join("")}
+  ${_raClouds(E,R,300,8)}${flood}${towers}
+  ${back}
   <g class="crowd">${crowd}</g>
-  <rect x="0" y="73" width="300" height="2" fill="#0a0f1a"/>
-  <rect x="0" y="75" width="300" height="12" fill="#0b1324"/>
-  <rect x="0" y="75" width="300" height="1" fill="#26324d"/>
-  <g class="boards">${board("GESTOR DE FUTEBOL · GESTORFUTEBOL.PT · GESTOR DE FUTEBOL","#34d399","bdN",true)}${board("GOLO! · GOLO! · GOLO! · GOLO! · GOLO!",kitA.c1===kitA.c2?"#f2c200":(_raLum(kitA.c1)<0.18?"#f2c200":kitA.c1),"bdG",false)}</g>
-  <g class="pitch">${pitchBands}<rect x="0" y="86" width="300" height="79" fill="url(#raPitchLight${U})"/>
-    <g stroke="#ffffff" stroke-opacity=".62" stroke-width="1.3" fill="none">
+  ${boards}
+  <g class="pitch">${pitch}<rect x="0" y="86" width="300" height="79" fill="url(#raPitchLight${U})"/>${shade}
+    <g stroke="#ffffff" stroke-opacity="${lineOp}" stroke-width="1.3" fill="none">
       <line x1="96" y1="${G.gy}" x2="300" y2="${G.gy}"/>
       <path d="M176 ${G.gy} L170 131 L291 131 L295 ${G.gy}"/>
       <path d="M118 ${G.gy} L88 162"/>
@@ -275,10 +322,17 @@ function _raStageSVG(kitA,kitB,opts){
   <g class="front"></g>
   <g class="posts"><path d="M${G.x1} ${G.gy} L${G.x1} ${G.top} L${G.x2} ${G.top} L${G.x2} ${G.gy}" fill="none" stroke="#0b1020" stroke-width="4.6" stroke-linejoin="round"/>
     <path class="postW" d="M${G.x1} ${G.gy} L${G.x1} ${G.top} L${G.x2} ${G.top} L${G.x2} ${G.gy}" fill="none" stroke="#f8fafc" stroke-width="3" stroke-linejoin="round"/></g>
+  <g class="rain"></g>
   <g class="fx"></g>
   <rect class="flash" width="300" height="165" fill="#ffffff" opacity="0" pointer-events="none"/>
 </svg>`;
 }
+/* colinas com árvores (campos pequenos) */
+function _raHills(R){ let s=`<path d="M0 52 Q40 30 90 44 T180 40 T300 46 L300 74 L0 74Z" fill="#3f6b3a" opacity=".85"/><path d="M0 60 Q60 46 130 56 T300 54 L300 74 L0 74Z" fill="#2f5530"/>`;
+  for(let i=0;i<16;i++){ const x=R()*300, y=48+R()*14, r=3+R()*4; s+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="${R()<.5?"#2d5a2c":"#36693a"}"/>`; } return s; }
+function _raVillage(R,E){ let s=""; for(let i=0;i<5;i++){ const x=20+i*58+R()*20, w=16+R()*10, h=9+R()*7, y=64-h;
+  s+=`<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${R()<.5?"#f1ede4":"#e7dccb"}"/><path d="M${(x-2).toFixed(0)} ${y.toFixed(0)} L${(x+w/2).toFixed(0)} ${(y-6).toFixed(0)} L${(x+w+2).toFixed(0)} ${y.toFixed(0)}Z" fill="#b45309"/><rect x="${(x+3).toFixed(0)}" y="${(y+3).toFixed(0)}" width="3" height="3" fill="${E.night?"#fde68a":"#64748b"}"/>`; }
+  return s+`<path d="M0 64 L300 64" stroke="#9ca3af" stroke-width=".8"/>`; }
 
 /* ---------------- motor de cena ---------------- */
 function _raScene(container,type,opts){
@@ -286,10 +340,12 @@ function _raScene(container,type,opts){
   const kitA=opts.kit?_raKit(opts.kit.c1,opts.kit.c2):_raKit(opts.color||"#f2c200","#ffffff");
   const kitB=opts.opp?_raKit(opts.opp.c1,opts.opp.c2):_raKit(_raDist(kitA.c1,"#f8fafc")>140?"#f8fafc":"#1e3a8a",_raDist(kitA.c1,"#f8fafc")>140?"#1e3a8a":"#f8fafc");
   const kitK=_raKeeperKit([kitA.c1,kitB.c1]);
-  container.innerHTML=`<div class="gfra">${_raStageSVG(kitA,kitB,{seed:Math.floor(Math.random()*1e6)})}</div>`;
+  container.innerHTML=`<div class="gfra">${_raStageSVG(kitA,kitB,{seed:Math.floor(Math.random()*1e6),env:opts.env})}</div>`;
   const svg=container.querySelector("svg"), q=s=>svg.querySelector(s);
-  const S={svg, kitA,kitB,kitK, actors:q(".actors"), front:q(".front"), fx:q(".fx"), flash:q(".flash"), bulge:q(".bulge"),
-    rows:[...svg.querySelectorAll(".crow")], bdN:q(".bdN"), bdG:q(".bdG"), raysB:q(".raysB"), postW:q(".postW"), posts:q(".posts")};
+  const S={svg, kitA,kitB,kitK, data:opts.data||{}, actors:q(".actors"), front:q(".front"), fx:q(".fx"), flash:q(".flash"), bulge:q(".bulge"),
+    rows:[...svg.querySelectorAll(".crow")], bdN:q(".bdN"), bdG:q(".bdG"), raysB:q(".raysB"), postW:q(".postW"), posts:q(".posts"), rainG:q(".rain"), env:_raEnv(opts.env)};
+  if(S.env.rain){ const R=_raRng(3); S._drops=Array.from({length:46},()=>({e:_raEl("line",{stroke:"#dbeafe","stroke-width":.7,"stroke-linecap":"round",opacity:.55},S.rainG),x:R()*330,y:R()*165,v:150+R()*70})); }
+  S.tick=t=>{ if(S._drops)S._drops.forEach(d=>{ const y=(d.y+d.v*t)%175-8, x=d.x-((d.y+d.v*t)%175)*.25; d.e.setAttribute("x1",x.toFixed(1)); d.e.setAttribute("y1",y.toFixed(1)); d.e.setAttribute("x2",(x-2).toFixed(1)); d.e.setAttribute("y2",(y+7).toFixed(1)); }); };
   S.fig=(kit,o,layer)=>_raFigure(layer||S.actors,kit,o);
   S.ball=(layer)=>_raBall(layer||S.front);
   /* efeitos comuns */
@@ -300,7 +356,7 @@ function _raScene(container,type,opts){
     S.flash.setAttribute("opacity",(u<.08?u/.08*.55:Math.max(0,.55-(u-.08)*1.6)).toFixed(2));
     if(hit){ const b=_raSeg(u,0,.18), e=_raSeg(u,.18,.7); S.bulge.setAttribute("cx",hit[0]+3*b); S.bulge.setAttribute("cy",hit[1]-1); S.bulge.setAttribute("opacity",(b*(1-e)).toFixed(2)); S.bulge.setAttribute("rx",(8+8*b).toFixed(1)); S.bulge.setAttribute("ry",(6+5*b).toFixed(1)); }
     S.rows.forEach((r,i)=>r.setAttribute("transform",`translate(0,${(-Math.abs(Math.sin(u*11+i*.9))*2.6*Math.min(1,u*4)).toFixed(2)})`));
-    const blink=Math.floor(u*6)%2===0; S.bdN.setAttribute("visibility","hidden"); S.bdG.setAttribute("visibility",blink?"visible":"hidden"); S.bdG.setAttribute("transform",`translate(${(-(u*30)%60).toFixed(1)},0)`);
+    const blink=Math.floor(u*6)%2===0; if(S.bdN&&S.bdG){ S.bdN.setAttribute("visibility","hidden"); S.bdG.setAttribute("visibility",blink?"visible":"hidden"); S.bdG.setAttribute("transform",`translate(${(-(u*30)%60).toFixed(1)},0)`); }
     if(!rays){ rays=[]; for(let i=0;i<10;i++){ const p=_raEl("path",{d:"M0 0 L120 -9 L120 9Z",fill:S.kitA.c1,opacity:0},S.raysB); rays.push(p);} }
     rays.forEach((p,i)=>{ p.setAttribute("transform",`translate(${(hit?hit[0]:217)},${(hit?hit[1]:90)}) rotate(${(i*36+u*40).toFixed(1)})`); p.setAttribute("opacity",(Math.min(1,u*5)*0.16*(1-_raSeg(u,1.2,1.7))).toFixed(3)); });
     if(!conf){ conf=[]; const cols=[S.kitA.c1,S.kitA.c2,"#f2c200","#ffffff"], R=_raRng(5);
@@ -514,6 +570,74 @@ _RA_SCENES.injury=S=>{ const pl=S.fig(S.kitA), md=S.fig(_RA_MEDIC(),{bag:true}),
     cross.setAttribute("transform",`translate(118,${(104+Math.sin(t*5)*2).toFixed(1)}) scale(${(1+Math.sin(t*7)*.08).toFixed(3)})`);
   }; };
 
+/* ---- novas cenas: amarelo, fora de jogo, substituição, canto, murro do GR, bloqueio ---- */
+_RA_SCENES.yellow=S=>{ const rf=S.fig(_RA_REF(),{card:"#facc15"}), pl=S.fig(S.kitA), vt=S.fig(S.kitB);
+  return t=>{
+    if(t<.35) rf.set(_raLerp(222,186,_raSeg(t,0,.35)),146,.95,_raRun(t*14),true);
+    else rf.set(186,146,.95,t<.6?_raMixPose(_RA_P.stand,_RA_P.whistle,_raSeg(t,.35,.5)):_raMixPose(_RA_P.whistle,_RA_P.card,_raOut(_raSeg(t,.6,.8))),true);
+    rf.P.card.setAttribute("opacity",t>.65?1:0); rf.P.cardGlow.setAttribute("opacity",t>.75?(0.2+Math.sin(t*12)*.1).toFixed(2):0);
+    pl.set(142,148,.95,t<.8?_RA_P.stand:(t<1.6?_raMixPose(_RA_P.stand,_RA_P.protest,_raSeg(t,.8,1)):_raMixPose(_RA_P.protest,_RA_P.hHead,_raSeg(t,1.6,1.9))),false);
+    vt.set(100,140,_raDepth(140),_RA_P.lying,false,Math.sin(t*12)*1.5);
+  }; };
+_RA_SCENES.offside=S=>{ const st=S.fig(S.kitA), kp=S.fig(S.kitK), ln=S.fig(_RA_REF(),{flag:true}), ball=S.ball(); const tgt=[250,96];
+  return t=>{ const tK=.7;
+    if(t<tK-.1){ st.set(_raLerp(70,140,_raSeg(t,0,tK-.1)),148,.95,_raRun(t*17),false); }
+    else if(t<1.2) st.set(140,148,.95,_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.06,tK+.06))),false);
+    else if(t<1.65) st.set(140-_raSeg(t,1.2,1.65)*20,148,.95,_RA_P.armsUp,true);
+    else st.set(120,148,.95,_raMixPose(_RA_P.armsUp,_RA_P.hHead,_raSeg(t,1.65,1.9)),true);
+    kp.set(218,G_.gy,_raDepth(G_.gy),t<tK?_RA_P.kReady:_raMixPose(_RA_P.kReady,_RA_P.kDive,_raOut(_raSeg(t,tK,tK+.3))),true,t<tK?0:-80*_raOut(_raSeg(t,tK,tK+.3)));
+    ln.set(36,160,1.04,t<1.25?_RA_P.stand:_raMixPose(_RA_P.stand,_RA_P.card,_raOut(_raSeg(t,1.25,1.45))),false);
+    ln.P.card.setAttribute("opacity",1);
+    if(t<tK) ball.set(152,144,4.4,148,0);
+    else if(t<tK+.32){ const u=_raSeg(t,tK,tK+.32); ball.set(_raLerp(152,tgt[0],u),_raLerp(144,tgt[1],u)-Math.sin(u*Math.PI)*10,_raLerp(4.4,3,u),_raLerp(148,G_.gy,u),t*900); ball.trail(true); }
+    else { ball.trail(false); ball.set(tgt[0],Math.min(G_.gy-3,tgt[1]+(t-tK-.32)*40),3,G_.gy,0); }
+    S.ohh(t,tK+.32);
+    if(t>1.35){ if(!S._fj){ S._fj=_raEl("g",null,S.fx); _raEl("rect",{x:92,y:92,width:116,height:20,rx:5,fill:"#0b1020",stroke:"#facc15","stroke-width":1.4},S._fj); const tx=_raEl("text",{x:150,y:106,"text-anchor":"middle","font-family":"Arial Black,Arial,sans-serif","font-weight":900,"font-size":10,fill:"#facc15"},S._fj); tx.textContent="GOLO ANULADO"; }
+      S._fj.setAttribute("opacity",Math.min(1,(t-1.35)*5)); }
+  }; };
+_RA_SCENES.sub=S=>{ const d=S.data||{}, of=S.fig(_RA_REF()), pout=S.fig(S.kitA), pin=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
+  const g=_raEl("g",null,S.front);
+  _raEl("rect",{x:-24,y:-34,width:48,height:30,rx:3,fill:"#0b1020",stroke:"#334155","stroke-width":1.2},g);
+  _raEl("path",{d:"M-20 -26 l4 -4 4 4z",fill:"#22c55e"},g); _raEl("path",{d:"M-20 -14 l4 4 4 -4z",fill:"#ef4444"},g);
+  const tIn=_raEl("text",{x:-10,y:-23,"font-family":"Arial,sans-serif","font-weight":800,"font-size":6.4,fill:"#22c55e"},g); tIn.textContent=String(d.in||"ENTRA").slice(0,11).toUpperCase();
+  const tOut=_raEl("text",{x:-10,y:-10,"font-family":"Arial,sans-serif","font-weight":800,"font-size":6.4,fill:"#ef4444"},g); tOut.textContent=String(d.out||"SAI").slice(0,11).toUpperCase();
+  return t=>{ of.set(150,150,1,_RA_P.card,false); const h=of.g._hand1||[0,0];
+    const up=_raOut(_raSeg(t,.1,.45)); g.setAttribute("transform",`translate(${150+4},${(150-40-14*up).toFixed(1)}) scale(1.7)`); g.setAttribute("opacity",Math.min(1,t*4));
+    if(t<1.6){ const u=_raSeg(t,.2,1.6); pout.set(_raLerp(240,170,u),138,_raDepth(138),_raRun(t*10,"walkA","walkB"),true); } else pout.set(170,138,_raDepth(138),_RA_P.hug,true);
+    if(t<1.3) pin.set(_raLerp(60,118,_raSeg(t,.3,1.3)),150,1,t<.3?_RA_P.stand:_raRun(t*14),false); else pin.set(118+_raSeg(t,1.9,2.6)*60,150,1,t<1.9?_RA_P.fist:_raRun(t*16),false);
+  }; };
+_RA_SCENES.corner=S=>{ const tk=S.fig(S.kitA), at=S.fig(S.kitA), at2=S.fig(_raKit(S.kitA.c1,S.kitA.c2)), df=S.fig(S.kitB), df2=S.fig(_raKit(S.kitB.c1,S.kitB.c2)), kp=S.fig(S.kitK), ball=S.ball();
+  const flag=_raEl("g",null,S.actors); _raEl("line",{x1:292,y1:132,x2:292,y2:114,stroke:"#f8fafc","stroke-width":1.2},flag); _raEl("path",{d:"M292 114 l8 3 -8 3z",fill:"#facc15"},flag);
+  const hit=[204,92], out=[60,30];
+  return t=>{ const tK=.55;
+    tk.set(_raLerp(296,284,_raSeg(t,0,tK)),146,.95,t<tK-.1?_raRun(t*14):_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.08,tK+.05))),true);
+    const j=Math.sin(_raSeg(t,1.05,1.45)*Math.PI)*16, j2=Math.sin(_raSeg(t,1.0,1.4)*Math.PI)*12;
+    df.set(206,134-j,_raDepth(134),j>3?_RA_P.header:_RA_P.kReady,true); at.set(192,136-j2*.8,_raDepth(136),j2>3?_RA_P.header:_raRun(t*6),false);
+    df2.set(232,128,_raDepth(128),_RA_P.kReady,true); at2.set(168,130,_raDepth(130),_raRun(t*8),false);
+    kp.set(226,G_.gy,_raDepth(G_.gy),_RA_P.kReady,true);
+    if(t<tK) ball.set(290,144,4.2,146,0);
+    else if(t<1.3){ const u=_raSeg(t,tK,1.3), p=_raBez([290,144],[270,30],hit,u); ball.set(p[0],p[1],_raLerp(4.2,3.6,u),_raLerp(146,134,u),t*800); ball.trail(true); }
+    else { const u=_raSeg(t,1.3,2.2), p=_raBez(hit,[140,40],out,u); ball.set(p[0],p[1],3.8,_raLerp(134,150,u),t*-800); ball.trail(u<.5); }
+    S.ohh(t,1.3);
+  }; };
+_RA_SCENES.punch=S=>{ const kp=S.fig(S.kitK), at=S.fig(S.kitA), ball=S.ball(); const meet=[196,76];
+  return t=>{ const tM=.95;
+    at.set(_raLerp(120,170,_raSeg(t,0,.8)),140-Math.sin(_raSeg(t,.7,1.15)*Math.PI)*10,_raDepth(140),t<.7?_raRun(t*16):_RA_P.header,false);
+    if(t<.55) kp.set(220,G_.gy,_raDepth(G_.gy),_RA_P.kReady,true);
+    else { const u=_raSeg(t,.55,tM), j=Math.sin(Math.min(1,u)*Math.PI*.5)*24; kp.set(_raLerp(220,200,u),G_.gy+4-j*(t<1.3?1:Math.max(0,1-(t-1.3)*3)),_raDepth(124),t<1.3?_raMixPose(_RA_P.kReady,_RA_P.fist,u):_RA_P.kRoar,true); }
+    if(t<tM){ const u=_raSeg(t,0,tM), p=_raBez([-8,44],[90,8],meet,u); ball.set(p[0],p[1],3.8,_raLerp(150,124,u),t*800); ball.trail(t>.2); }
+    else { const u=_raSeg(t,tM,tM+.7), p=_raBez(meet,[150,10],[40,-10],u); ball.set(p[0],p[1],3.8,130,t*-900); ball.trail(u<.6);
+      if(!S._pow){ S._pow=_raEl("text",{x:meet[0]-6,y:meet[1]-10,"text-anchor":"middle","font-family":"Arial Black,Arial,sans-serif","font-weight":900,"font-size":11,fill:"#facc15",stroke:"#0b1020","stroke-width":2.4,"paint-order":"stroke"},S.fx); S._pow.textContent="POW!"; }
+      S._pow.setAttribute("opacity",Math.max(0,1-u*1.6).toFixed(2)); S._pow.setAttribute("transform",`translate(0,${(-u*10).toFixed(1)})`); }
+    S.ohh(t,tM);
+  }; };
+_RA_SCENES.block=S=>{ const df=S.fig(S.kitB); let hitT=0;
+  return _raShotScene(S,{tgt:[152,134], dur:.14, lift:4, kReach:6,
+    ballAfter:(b,u)=>{ const p=_raBez([150,132],[110,60],[30,20],_raClamp(u/.7,0,1)); b.set(p[0],p[1],4,150,u*-900); b.trail(u<.4); },
+    after:(sh,t,x,y)=>{ sh.set(x,y,.95,_raMixPose(_RA_P.kick,_RA_P.hHead,_raSeg(t,1.0,1.3)),false);
+      const u=_raOut(_raSeg(t,.55,.85)); df.set(_raLerp(176,146,u),146,.98,_raMixPose(_RA_P.runA,_RA_P.tackle,u),true); },
+    fx:(t,tg)=>{ if(t<.72){ const u=_raOut(_raSeg(t,.5,.72)); df.set(_raLerp(176,150,u),146,.98,_raMixPose(_RA_P.runA,_RA_P.tackle,u),true); } S.ohh(t,tg); } }); };
+
 /* folclore */
 _RA_SCENES.dog=S=>{ const st=S.fig(_RA_STEWARD()), pl=S.fig(S.kitA); const g=_raEl("g",null,S.actors);
   g.innerHTML=`<g class="dT"><path d="M0 2 q-14 -6 -20 -14" fill="none" stroke="#8a5a34" stroke-width="6" stroke-linecap="round"/></g>
@@ -556,7 +680,7 @@ function showRelatoAnimType(container, type, color, opts){
   _raEnsureCSS();
   const run=(container._raRun=(container._raRun||0)+1);
   let frame;
-  try{ const S=_raScene(container,type,{color, kit:opts.kit, opp:opts.opp}); frame=_RA_SCENES[type](S); }
+  try{ const S=_raScene(container,type,{color, kit:opts.kit, opp:opts.opp, env:opts.env, data:opts.data}); const f0=_RA_SCENES[type](S); frame=t=>{ f0(t); if(S.tick)S.tick(t); }; }
   catch(e){ container.hidden=true; container.innerHTML=""; return false; }
   container.hidden=false;
   const dur=2.8; let t0=null;
@@ -586,8 +710,9 @@ function showGoalScene(host, o){
   const kit=_raKit(o.kit&&o.kit.c1,o.kit&&o.kit.c2), mate=_raKit(kit.c1,kit.c2), W=360, H=170;
   const c1=kit.c1, glow=_raLum(c1)<0.16?"#f2c200":c1, user=o.user!==false, U="g"+(++_RA_UID);
   const R=_raRng(Math.floor(Math.random()*1e6));
-  let crowd=""; [[16,2.3,6],[26,2.6,6.6],[37,2.9,7.2],[49,3.2,7.8]].forEach((rw,i)=>{ crowd+=`<g class="gr">`;
-    for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ const col=R()<.55?kit.c1:(R()<.6?kit.c2:"#e9edf4"), sk=_RA_SKIN[Math.floor(R()*6)], arm=R()<.5;
+  const E=_raEnv(o.env), small=E.ground==="muro", skipP=E.ground==="grande"?0:(small?.7:.35);
+  let crowd=""; (small?[[52,3.2,7.8]]:[[16,2.3,6],[26,2.6,6.6],[37,2.9,7.2],[49,3.2,7.8]]).forEach((rw,i)=>{ crowd+=`<g class="gr">`;
+    for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ if(R()<skipP)continue; const col=R()<.55?kit.c1:(R()<.6?kit.c2:"#e9edf4"), sk=_RA_SKIN[Math.floor(R()*6)], arm=R()<.5;
       crowd+=`<g><circle cx="${x.toFixed(1)}" cy="${rw[0]}" r="${rw[1]}" fill="${col}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.1).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>${arm?`<line x1="${(x+rw[1]*.8).toFixed(1)}" y1="${rw[0]-1}" x2="${(x+rw[1]*1.6).toFixed(1)}" y2="${(rw[0]-rw[1]*2.4).toFixed(1)}" stroke="${sk}" stroke-width="${(rw[1]*.55).toFixed(2)}" stroke-linecap="round"/>`:""}</g>`; }
     crowd+="</g>"; });
   const scarf=`<g class="scarf">${Array.from({length:12},(_,i)=>`<rect x="${i*30}" y="0" width="15" height="7" fill="${i%2?kit.c1:kit.c2}"/>`).join("")}</g>`;
@@ -597,9 +722,10 @@ function showGoalScene(host, o){
       <linearGradient id="gsTxt${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7c2"/><stop offset=".55" stop-color="#f2c200"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#gsBg${U})"/>
     <g class="rays"></g>
-    <rect y="0" width="${W}" height="60" fill="#0b1020" opacity=".55"/>
+    ${small?`<rect width="${W}" height="64" fill="${E.night?"#0b1428":(E.rain?"#6b7280":"#8cc4ef")}" opacity=".85"/><g transform="scale(1.2,1)" opacity=".9">${_raHills(_raRng(9))}</g>`:`<rect y="0" width="${W}" height="60" fill="#0b1020" opacity=".55"/>`}
     <g class="crowd">${crowd}</g>
-    <g class="scarfs" transform="translate(0,56)">${scarf}</g>
+    ${small?`<rect y="56" width="${W}" height="9" fill="#d6d3cb"/><rect y="56" width="${W}" height="1.4" fill="#a8a29e"/>`:""}
+    <g class="scarfs" transform="translate(0,56)" ${small?'visibility="hidden"':""}>${scarf}</g>
     <rect y="63" width="${W}" height="2" fill="#0b1020"/>
     <rect y="132" width="${W}" height="38" fill="#1d7a3c"/><rect y="132" width="${W}" height="2" fill="#ffffff" opacity=".35"/>
     <g class="spray"></g><g class="figs"></g>
@@ -647,6 +773,146 @@ function showGoalScene(host, o){
   return true;
 }
 
+/* ---------------- ENTRADA EM CAMPO (antes do apito) ----------------
+   Árbitros à frente, as duas equipas saem do túnel em fila, alinham e acenam à bancada.
+   Tifo nas cores da casa nos jogos grandes. Toca para saltar. */
+function showWalkout(host,o){
+  o=o||{}; if(!host||(typeof animOn==="function"&&!animOn())){ if(o.onDone)o.onDone(); return false; }
+  _raEnsureCSS();
+  const W=360,H=200, hk=_raKit(o.home&&o.home.c1,o.home&&o.home.c2), ak=_raKit(o.away&&o.away.c1,o.away&&o.away.c2), E=_raEnv(o.env), R=_raRng(Math.floor(Math.random()*1e6)), U="w"+(++_RA_UID);
+  const esc=t=>String(t||"").replace(/[<&>]/g,"");
+  const box=document.createElement("div"); box.className="gscene walkout"; box.style.cssText="top:40px;pointer-events:auto;cursor:pointer"; host.appendChild(box);
+  const small=E.ground==="muro";
+  let crowd=""; (small?[[64,3,7.6]]:[[30,2.2,5.6],[40,2.4,6],[50,2.6,6.4],[60,2.8,6.8]]).forEach(rw=>{ crowd+=`<g class="wcr">`; for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ if(R()<(small?.6:Math.max(.05,.8-E.crowd)))continue; const away=x>W*.8, c=away?(R()<.7?ak.c1:ak.c2):(R()<.6?hk.c1:(R()<.6?hk.c2:"#e9edf4")), sk=_RA_SKIN[Math.floor(R()*6)];
+    crowd+=`<circle cx="${x.toFixed(1)}" cy="${rw[0]}" r="${rw[1]}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.05).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>`; } crowd+="</g>"; });
+  let tifo=""; if(o.tifo&&!small){ for(let i=0;i<24;i++){ for(let j=0;j<4;j++){ const x=i*15, y=24+j*10; tifo+=`<rect class="tf" data-k="${i+j}" x="${x}" y="${y}" width="14" height="9" fill="${(i+j)%2?hk.c1:hk.c2}" opacity="0"/>`; } } }
+  const sky=E.night?"#070d1d":(E.rain?"#6b7280":(E.clima==="nublado"?"#9aa7b8":"#7cc0f0"));
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="${_RA_NS}">
+    <defs><linearGradient id="wsk${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="${_raMix(sky,"#0b1020",.4)}"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#wsk${U})"/>
+    ${small?`<g transform="scale(1.2,1.1)">${_raHills(R)}</g><rect y="66" width="${W}" height="10" fill="#d6d3cb"/>`:`<rect y="18" width="${W}" height="58" fill="${E.night?"#141c2e":"#2a3346"}"/>`}
+    <g class="crowd">${crowd}</g><g class="tifo">${tifo}</g>
+    <rect y="76" width="${W}" height="10" fill="#0b1324"/>
+    <rect y="86" width="${W}" height="114" fill="${E.key==="sand"?"#b0824c":E.key==="mud"?"#45663a":E.key==="relva_gasta"?"#567f3e":"#1f8040"}"/>
+    ${[0,1,2,3,4].map(i=>`<rect y="${86+i*24}" width="${W}" height="12" fill="#ffffff" opacity=".04"/>`).join("")}
+    <path d="M0 156 L360 156" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>
+    <g><path d="M8 88 L8 128 Q8 108 30 106 Q52 108 52 128 L52 88Z" fill="#111827" stroke="#0b1020"/><rect x="4" y="82" width="52" height="8" rx="2" fill="#374151"/><path d="M12 128 Q12 112 30 110 Q48 112 48 128Z" fill="#05070c"/></g>
+    <g class="actors"></g>
+    <g class="chyron" opacity="0"><rect x="60" y="172" width="240" height="22" rx="5" fill="#0b1020" stroke="#334155"/>
+      <rect x="60" y="172" width="8" height="22" fill="${hk.c1}"/><rect x="292" y="172" width="8" height="22" fill="${ak.c1}"/>
+      <text x="180" y="187" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="10.5" fill="#fff">${esc(o.home&&o.home.short)}  vs  ${esc(o.away&&o.away.short)}${o.label?"  ·  "+esc(o.label):""}</text></g>
+    <text x="352" y="14" text-anchor="end" font-family="Arial,sans-serif" font-weight="700" font-size="8" fill="#fff" opacity=".75">toca para saltar ›</text>
+  </svg>`;
+  const svg=box.querySelector("svg"), act=svg.querySelector(".actors"), rows=[...svg.querySelectorAll(".wcr")], tfs=[...svg.querySelectorAll(".tf")], chy=svg.querySelector(".chyron");
+  const refs=[0,1,2].map(()=>_raFigure(act,_RA_REF()));
+  const aw=Array.from({length:6},()=>_raFigure(act,_raKit(ak.c1,ak.c2))), hm=Array.from({length:6},()=>_raFigure(act,_raKit(hk.c1,hk.c2)));
+  const DUR=3.4; let done=false;
+  const finish=()=>{ if(done)return; done=true; box.classList.remove("on"); setTimeout(()=>{ try{box.remove();}catch(e){} },260); if(o.onDone)o.onDone(); };
+  box.onclick=finish;
+  const frame=t=>{
+    rows.forEach((r,i)=>r.setAttribute("transform",`translate(0,${(-Math.abs(Math.sin(t*6+i))*1.6).toFixed(2)})`));
+    tfs.forEach(r=>{ const k=+r.dataset.k; r.setAttribute("opacity",(_raSeg(t,.2+k*.03,.5+k*.03)*.92).toFixed(2)); });
+    const walk=(f,i,y,s,x0,x1,t0,t1,ph)=>{ const u=_raSeg(t,t0,t1); const x=_raLerp(x0,x1,_raEase(u)); if(t<t0){ f.g.setAttribute("visibility","hidden"); return; } f.g.setAttribute("visibility","visible");
+      if(u<1) f.set(x,y,s,_raRun(t*9+ph,"walkA","walkB"),false); else f.set(x,y,s,(Math.floor(t*3+i)%2?_RA_P.fist:_RA_P.stand),false); };
+    refs.forEach((f,i)=>walk(f,i,182,1.05,30,140+i*26,.05+i*.08,1.2+i*.08,i));
+    aw.forEach((f,i)=>walk(f,i,150,.86,30,110+i*32,.35+i*.12,1.9+i*.12,i+1));
+    hm.forEach((f,i)=>walk(f,i,168,.95,30,80+i*36,.25+i*.12,1.8+i*.12,i+2));
+    chy.setAttribute("opacity",_raSeg(t,1.6,1.9).toFixed(2));
+  };
+  frame(0); requestAnimationFrame(()=>box.classList.add("on"));
+  let t0=null; const step=ts=>{ if(done||!box.isConnected)return; if(t0==null)t0=ts; const t=(ts-t0)/1000; frame(Math.min(t,DUR)); if(t<DUR)requestAnimationFrame(step); else finish(); };
+  requestAnimationFrame(step);
+  return true;
+}
+
+/* ---------------- FESTA DO TÍTULO / SUBIDA / TAÇA ----------------
+   Equipa a festejar nas cores do clube, capitão a levantar a taça (ou a bandeira na subida),
+   fogo de artifício e confete. trophySceneBuild devolve {svg, frame(t)}; showTrophyScene anima em loop;
+   buildTrophyCard gera o cartão partilhável (1080x1350). */
+const _RA_TROPHY_LBL={champ:"CAMPEÕES",promo:"SUBIMOS!",cup:"TAÇA",final:"CAMPEÕES DA HONRA",super:"SUPERTAÇA"};
+function _raCup(g,scale){ const c=_raEl("g",null,g);
+  c.innerHTML=`<path d="M-9 -26 L9 -26 Q9 -12 0 -9 Q-9 -12 -9 -26Z" fill="#f2c200" stroke="#7c5b00" stroke-width="1"/>
+    <path d="M-9 -23 Q-15 -23 -14 -17 Q-13 -13 -7 -13" fill="none" stroke="#f2c200" stroke-width="2.2"/><path d="M9 -23 Q15 -23 14 -17 Q13 -13 7 -13" fill="none" stroke="#f2c200" stroke-width="2.2"/>
+    <rect x="-1.8" y="-9" width="3.6" height="5" fill="#d4a800"/><rect x="-6" y="-4" width="12" height="4" rx="1" fill="#f2c200" stroke="#7c5b00" stroke-width=".8"/>
+    <ellipse cx="-3" cy="-21" rx="1.6" ry="3" fill="#fff8c4" opacity=".7"/>`; return c; }
+function trophySceneBuild(host,o){
+  o=o||{}; const W=360,H=240, kit=_raKit(o.kit&&o.kit.c1,o.kit&&o.kit.c2), kind=o.kind||"champ", R=_raRng(o.seed||Math.floor(Math.random()*1e6)), U="t"+(++_RA_UID);
+  const gold="#f2c200", cols=[kit.c1,kit.c2,gold,"#ffffff"];
+  let crowd=""; [[96,2.4,6.4],[106,2.6,6.9],[117,2.8,7.4]].forEach(rw=>{ crowd+=`<g class="tcr">`; for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ const c=R()<.6?kit.c1:(R()<.6?kit.c2:"#e9edf4"), sk=_RA_SKIN[Math.floor(R()*6)];
+    crowd+=`<circle cx="${x.toFixed(1)}" cy="${rw[0]}" r="${rw[1]}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.05).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>${R()<.45?`<line x1="${(x+rw[1]*.7).toFixed(1)}" y1="${rw[0]-1}" x2="${(x+rw[1]*1.4).toFixed(1)}" y2="${(rw[0]-rw[1]*2.4).toFixed(1)}" stroke="${sk}" stroke-width="${(rw[1]*.5).toFixed(2)}" stroke-linecap="round"/>`:""}`; } crowd+="</g>"; });
+  host.innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="${_RA_NS}" style="display:block;width:100%;height:auto">
+    <defs><linearGradient id="tsk${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050914"/><stop offset="1" stop-color="${_raMix(kit.c1,"#0b1020",.7)}"/></linearGradient>
+      <radialGradient id="tsp${U}" cx="50%" cy="20%" r="70%"><stop offset="0" stop-color="#fff8d6" stop-opacity=".35"/><stop offset="1" stop-color="#fff8d6" stop-opacity="0"/></radialGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#tsk${U})"/>
+    <g class="fw"></g>
+    <rect y="84" width="${W}" height="44" fill="#0b1324"/>
+    <g class="crowd">${crowd}</g>
+    <rect y="126" width="${W}" height="10" fill="#0b1324"/>
+    <g class="banner"><rect x="70" y="64" width="220" height="17" rx="3" fill="${kit.c1}" stroke="#0b1020" stroke-width="1"/><text x="180" y="76.5" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="10.5" letter-spacing="2" fill="${_raLum(kit.c1)>.6?"#0b1020":"#ffffff"}">${_RA_TROPHY_LBL[kind]||"CAMPEÕES"} · ${String(o.season||"").replace(/[<&>]/g,"")}</text></g>
+    <rect y="143" width="${W}" height="97" fill="#1d7a3c"/><rect y="143" width="${W}" height="97" fill="url(#tsp${U})"/>
+    <ellipse cx="180" cy="215" rx="150" ry="14" fill="#000" opacity=".22"/>
+    <g class="team"></g><g class="conf"></g>
+    <rect class="flash" width="${W}" height="${H}" fill="#fff" opacity="0"/>
+  </svg>`;
+  const svg=host.querySelector("svg"), team=svg.querySelector(".team"), fwG=svg.querySelector(".fw"), confG=svg.querySelector(".conf"), crowdRows=[...svg.querySelectorAll(".tcr")], flash=svg.querySelector(".flash");
+  const N=7, xs=[66,102,138,180,222,258,294], figs=xs.map((x,i)=>_raFigure(team,i===3?kit:_raKit(kit.c1,kit.c2)));
+  const cup=(kind==="promo")?null:_raCup(team);
+  let flag=null; if(kind==="promo"){ flag=_raEl("g",null,team); _raEl("line",{x1:0,y1:0,x2:0,y2:-34,stroke:"#e5e7eb","stroke-width":1.6},flag); flag._cloth=_raEl("path",{fill:kit.c1,stroke:"#0b1020","stroke-width":.8},flag); flag._stripe=_raEl("path",{fill:kit.c2},flag); }
+  const fws=Array.from({length:7},(_,i)=>{ const g=_raEl("g",null,fwG); const n=16, col=cols[i%cols.length]; const rays=Array.from({length:n},(_,k)=>_raEl("line",{stroke:col,"stroke-width":1.6,"stroke-linecap":"round"},g)); return {g,rays,n,period:1.6+R()*1.2,off:R()*2,x:40+R()*280,y:20+R()*50,r:18+R()*16,col}; });
+  const conf=Array.from({length:46},(_,i)=>({e:_raEl("rect",{width:2.6,height:4.4,rx:.6,fill:cols[i%4]},confG),x:R()*W,y:R()*H,v:28+R()*30,sw:R()*6,r:R()*360,vr:(R()-.5)*300}));
+  function frame(t){
+    crowdRows.forEach((r,i)=>r.setAttribute("transform",`translate(0,${(-Math.abs(Math.sin(t*7+i))*2.4).toFixed(2)})`));
+    fws.forEach(f=>{ const ph=((t+f.off)%f.period)/f.period; if(ph<.08){ f.x=40+Math.random()*280; f.y=18+Math.random()*52; }
+      const e=_raOut(_raSeg(ph,.08,.7)), op=ph<.08?0:Math.max(0,1-_raSeg(ph,.4,1));
+      f.rays.forEach((l,k)=>{ const a=k/f.n*Math.PI*2, r1=f.r*e*.45, r2=f.r*e; l.setAttribute("x1",(f.x+Math.cos(a)*r1).toFixed(1)); l.setAttribute("y1",(f.y+Math.sin(a)*r1+e*4).toFixed(1)); l.setAttribute("x2",(f.x+Math.cos(a)*r2).toFixed(1)); l.setAttribute("y2",(f.y+Math.sin(a)*r2+e*6).toFixed(1)); });
+      f.g.setAttribute("opacity",op.toFixed(2)); });
+    figs.forEach((f,i)=>{ const ph=t*6+i*1.3, j=i===3?Math.abs(Math.sin(t*3))*6:Math.max(0,Math.sin(ph))*9, pose=i===3?_RA_P.armsUp:(i%2?_RA_P.armsUp:_RA_P.fist);
+      f.set(xs[i],212-j,1.15,pose,i>3,0); });
+    const cap=figs[3]; const h1=cap.g._hand1||[0,0], h2=cap.g._hand2||[0,0];
+    const hx=xs[3]+((h1[0]+h2[0])/2)*1.15, hy=212-Math.abs(Math.sin(t*3))*6+((h1[1]+h2[1])/2)*1.15;
+    if(cup){ cup.setAttribute("transform",`translate(${hx.toFixed(1)},${(hy+3).toFixed(1)}) scale(1.25) rotate(${(Math.sin(t*3)*6).toFixed(1)})`); }
+    if(flag){ flag.setAttribute("transform",`translate(${hx.toFixed(1)},${(hy+8).toFixed(1)}) rotate(${(Math.sin(t*2.4)*10).toFixed(1)})`);
+      const w=Math.sin(t*6)*3; flag._cloth.setAttribute("d",`M0 -34 Q14 ${-36+w} 28 ${-34-w} L28 ${-16-w} Q14 ${-18+w} 0 -16Z`); flag._stripe.setAttribute("d",`M0 -27 Q14 ${-29+w} 28 ${-27-w} L28 ${-23-w} Q14 ${-25+w} 0 -23Z`); }
+    conf.forEach(c=>{ const y=(c.y+c.v*t)%(H+10)-5, x=c.x+Math.sin(t*2+c.sw)*6; c.e.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(c.r+c.vr*t).toFixed(0)})`); });
+    flash.setAttribute("opacity",(t<.1?t/.1*.5:Math.max(0,.5-(t-.1)*1.5)).toFixed(2));
+  }
+  frame(0);
+  return {svg, frame};
+}
+function showTrophyScene(host,o){
+  if(!host)return false; _raEnsureCSS();
+  const sc=trophySceneBuild(host,o), run=(host._trRun=(host._trRun||0)+1);
+  if(typeof animOn==="function"&&!animOn()){ sc.frame(1.3); return true; }
+  let t0=null; const step=ts=>{ if(host._trRun!==run||!host.isConnected)return; if(t0==null)t0=ts; sc.frame((ts-t0)/1000); requestAnimationFrame(step); };
+  requestAnimationFrame(step); return true;
+}
+/* cartão partilhável da conquista (1080x1350) com a cena desenhada */
+async function buildTrophyCard(o){
+  o=o||{}; const S=1080, Hh=1350, cv=document.createElement("canvas"); cv.width=S; cv.height=Hh; const x=cv.getContext("2d");
+  const tmp=document.createElement("div"); tmp.style.cssText="position:fixed;left:-9999px;top:0;width:360px"; document.body.appendChild(tmp);
+  let img=null; try{ const sc=trophySceneBuild(tmp,Object.assign({seed:42},o)); sc.frame(1.35);
+    const xml=new XMLSerializer().serializeToString(sc.svg).replace(/<svg /,'<svg width="1080" height="720" ');
+    img=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml); });
+  }catch(e){} tmp.remove();
+  const kit=_raKit(o.kit&&o.kit.c1,o.kit&&o.kit.c2);
+  const g=x.createLinearGradient(0,0,0,Hh); g.addColorStop(0,"#050914"); g.addColorStop(1,_raMix(kit.c1,"#05070d",.75)); x.fillStyle=g; x.fillRect(0,0,S,Hh);
+  if(img)x.drawImage(img,0,0,S,720);
+  const fade=x.createLinearGradient(0,600,0,760); fade.addColorStop(0,"rgba(5,9,20,0)"); fade.addColorStop(1,"rgba(5,9,20,1)"); x.fillStyle=fade; x.fillRect(0,600,S,160);
+  x.textAlign="center"; x.fillStyle="#f2c200"; x.font="900 112px Arial Black, Arial"; x.shadowColor="rgba(0,0,0,.6)"; x.shadowBlur=20;
+  let t=String(o.title||"CAMPEÕES!").toUpperCase(); let fs=112; while(fs>50&&x.measureText(t).width>980){ fs-=6; x.font="900 "+fs+"px Arial Black, Arial"; } x.fillText(t,S/2,860); x.shadowBlur=0;
+  if(o.sub){ x.fillStyle="#e2e8f0"; x.font="700 44px Arial"; x.fillText(String(o.sub),S/2,930); }
+  // emblema + nome do clube
+  const crest=(o.crest)?await new Promise(res=>{ const im=new Image(); im.crossOrigin="anonymous"; im.onload=()=>res(im); im.onerror=()=>res(null); im.src=o.crest; }):null;
+  const cy=1050; x.save(); x.beginPath(); x.arc(S/2-260,cy,62,0,Math.PI*2); x.fillStyle="#fff"; x.fill(); x.clip(); if(crest)x.drawImage(crest,S/2-310,cy-50,100,100); else { x.fillStyle=kit.c1; x.fillRect(S/2-322,cy-62,124,124); } x.restore();
+  x.strokeStyle="#f2c200"; x.lineWidth=5; x.beginPath(); x.arc(S/2-260,cy,62,0,Math.PI*2); x.stroke();
+  x.textAlign="left"; x.fillStyle="#ffffff"; x.font="800 50px Arial"; let nm=String(o.club||"").toUpperCase(); let f2=50; while(f2>28&&x.measureText(nm).width>560){ f2-=2; x.font="800 "+f2+"px Arial"; } x.fillText(nm,S/2-180,cy+4);
+  x.fillStyle="#cbd5e1"; x.font="700 32px Arial"; x.fillText(String(o.detail||""),S/2-180,cy+50);
+  x.textAlign="center"; x.fillStyle="#34d399"; x.font="800 44px Arial"; x.fillText("gestorfutebol.pt",S/2,Hh-86);
+  x.fillStyle="#cdd8ea"; x.font="600 26px Arial"; x.fillText("Joga grátis com os clubes reais da AF Braga",S/2,Hh-46);
+  x.strokeStyle="rgba(242,194,0,.85)"; x.lineWidth=3; x.beginPath(); x.roundRect?x.roundRect(26,26,S-52,Hh-52,30):x.rect(26,26,S-52,Hh-52); x.stroke();
+  try{ return cv.toDataURL("image/png"); }catch(e){ return null; }
+}
+
 if(typeof module!=="undefined" && module.exports){
-  module.exports = { relatoAnimType, relatoFolcloreAnim, relatoAnimSVG, showRelatoAnim, showRelatoAnimType, showGoalScene, _raFigure, _raKit, _RA_P };
+  module.exports = { relatoAnimType, relatoFolcloreAnim, relatoAnimSVG, showRelatoAnim, showRelatoAnimType, showGoalScene, trophySceneBuild, showTrophyScene, buildTrophyCard, showWalkout, _raFigure, _raKit, _RA_P };
 }
