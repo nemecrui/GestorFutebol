@@ -306,11 +306,11 @@ function _raStageSVG(kitA,kitB,opts){
   <g class="crowd">${crowd}</g>
   ${boards}
   <g class="pitch">${pitch}<rect x="0" y="86" width="300" height="79" fill="url(#raPitchLight${U})"/>${shade}
-    <g stroke="#ffffff" stroke-opacity="${lineOp}" stroke-width="1.3" fill="none">
+    <g class="boxlines" stroke="#ffffff" stroke-opacity="${lineOp}" stroke-width="1.3" fill="none">
       <line x1="96" y1="${G.gy}" x2="300" y2="${G.gy}"/>
       <path d="M176 ${G.gy} L170 131 L291 131 L295 ${G.gy}"/>
       <path d="M118 ${G.gy} L88 162"/>
-    </g><circle cx="226" cy="146" r="1.6" fill="#fff" opacity=".7"/></g>
+    </g><circle class="pspot" cx="226" cy="146" r="1.6" fill="#fff" opacity=".7"/></g>
   <g class="raysB"></g>
   <g class="goal">
     <path d="M${G.x1+9} ${G.top-6} L${G.x2+9} ${G.top-6} L${G.x2+9} ${G.gy-6} L${G.x2} ${G.gy} L${G.x2} ${G.top} L${G.x1} ${G.top} Z" fill="url(#raMesh${U})" opacity=".9"/>
@@ -347,6 +347,7 @@ function _raScene(container,type,opts){
   if(S.env.rain){ const R=_raRng(3); S._drops=Array.from({length:46},()=>({e:_raEl("line",{stroke:"#dbeafe","stroke-width":.7,"stroke-linecap":"round",opacity:.55},S.rainG),x:R()*330,y:R()*165,v:150+R()*70})); }
   S.tick=t=>{ if(S._drops)S._drops.forEach(d=>{ const y=(d.y+d.v*t)%175-8, x=d.x-((d.y+d.v*t)%175)*.25; d.e.setAttribute("x1",x.toFixed(1)); d.e.setAttribute("y1",y.toFixed(1)); d.e.setAttribute("x2",(x-2).toFixed(1)); d.e.setAttribute("y2",(y+7).toFixed(1)); }); };
   S.fig=(kit,o,layer)=>_raFigure(layer||S.actors,kit,o);
+  S.noGoal=()=>["goal","posts","boxlines","pspot","raysB"].forEach(c=>{ const e=svg.querySelector("."+c); if(e)e.setAttribute("display","none"); });   // cenas junto à linha lateral
   S.ball=(layer)=>_raBall(layer||S.front);
   /* efeitos comuns */
   let conf=null, rays=null, scored=-1;
@@ -595,14 +596,20 @@ _RA_SCENES.offside=S=>{ const st=S.fig(S.kitA), kp=S.fig(S.kitK), ln=S.fig(_RA_R
     if(t>1.35){ if(!S._fj){ S._fj=_raEl("g",null,S.fx); _raEl("rect",{x:92,y:92,width:116,height:20,rx:5,fill:"#0b1020",stroke:"#facc15","stroke-width":1.4},S._fj); const tx=_raEl("text",{x:150,y:106,"text-anchor":"middle","font-family":"Arial Black,Arial,sans-serif","font-weight":900,"font-size":10,fill:"#facc15"},S._fj); tx.textContent="GOLO ANULADO"; }
       S._fj.setAttribute("opacity",Math.min(1,(t-1.35)*5)); }
   }; };
-_RA_SCENES.sub=S=>{ const d=S.data||{}, of=S.fig(_RA_REF()), pout=S.fig(S.kitA), pin=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
+_RA_SCENES.sub=S=>{ S.noGoal();
+  // linha lateral + banco de suplentes (sem baliza: a substituição é junto ao banco)
+  const pg=S.svg.querySelector(".pitch"); _raEl("line",{x1:0,y1:156,x2:300,y2:156,stroke:"#ffffff","stroke-opacity":.7,"stroke-width":1.6},pg);
+  const dug=_raEl("g",null,pg); dug.innerHTML=`<path d="M196 98 Q246 88 296 98 L296 102 Q246 92 196 102Z" fill="#cbd5e1" stroke="#0b1020" stroke-width="1"/><rect x="200" y="100" width="92" height="30" fill="#bfdbfe" opacity=".28" stroke="#94a3b8" stroke-width="1"/><rect x="204" y="118" width="84" height="5" rx="1" fill="#1f2937"/>`;
+  [214,236,258,278].forEach((x,i)=>_raFigure(dug,_raKit(S.kitA.c1,S.kitA.c2)).set(x,130,.62,{L:-4,hd:0,a1:30,e1:40,a2:25,e2:50,h1:90,k1:-90,h2:84,k2:-88,dy:14},i%2===0));
+  _raEl("rect",{x:196,y:128,width:100,height:2,fill:"#0b1020",opacity:.4},dug);
+  const d=S.data||{}, of=S.fig(_RA_REF()), pout=S.fig(S.kitA), pin=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
   const g=_raEl("g",null,S.front);
   _raEl("rect",{x:-24,y:-34,width:48,height:30,rx:3,fill:"#0b1020",stroke:"#334155","stroke-width":1.2},g);
   _raEl("path",{d:"M-20 -26 l4 -4 4 4z",fill:"#22c55e"},g); _raEl("path",{d:"M-20 -14 l4 4 4 -4z",fill:"#ef4444"},g);
   const tIn=_raEl("text",{x:-10,y:-23,"font-family":"Arial,sans-serif","font-weight":800,"font-size":6.4,fill:"#22c55e"},g); tIn.textContent=String(d.in||"ENTRA").slice(0,11).toUpperCase();
   const tOut=_raEl("text",{x:-10,y:-10,"font-family":"Arial,sans-serif","font-weight":800,"font-size":6.4,fill:"#ef4444"},g); tOut.textContent=String(d.out||"SAI").slice(0,11).toUpperCase();
   return t=>{ of.set(150,150,1,_RA_P.card,false); const h=of.g._hand1||[0,0];
-    const up=_raOut(_raSeg(t,.1,.45)); g.setAttribute("transform",`translate(${150+4},${(150-40-14*up).toFixed(1)}) scale(1.7)`); g.setAttribute("opacity",Math.min(1,t*4));
+    const up=_raOut(_raSeg(t,.1,.45)); g.setAttribute("transform",`translate(${150+4},${(150-50-12*up).toFixed(1)}) scale(1.7)`); g.setAttribute("opacity",Math.min(1,t*4));
     if(t<1.6){ const u=_raSeg(t,.2,1.6); pout.set(_raLerp(240,170,u),138,_raDepth(138),_raRun(t*10,"walkA","walkB"),true); } else pout.set(170,138,_raDepth(138),_RA_P.hug,true);
     if(t<1.3) pin.set(_raLerp(60,118,_raSeg(t,.3,1.3)),150,1,t<.3?_RA_P.stand:_raRun(t*14),false); else pin.set(118+_raSeg(t,1.9,2.6)*60,150,1,t<1.9?_RA_P.fist:_raRun(t*16),false);
   }; };
