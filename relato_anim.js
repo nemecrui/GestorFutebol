@@ -148,7 +148,7 @@ function _raFigure(parent,kit,opts){
   P.th2=seg(dk(kit.skin),6.2); P.sh2=seg(dk(kit.socks),5.4); P.bt2=seg("#111111",4.2);
   P.ua2=seg(dk(kit.c1),5); P.fa2=seg(dk(kit.skin),4.1); P.hn2=_raEl("circle",{r:2.6,fill:kit.gloves?dk(kit.gloves):dk(kit.skin),stroke:OL,"stroke-width":.9},g);
   // tronco
-  P.to=seg(kit.c1,12.5); P.st=_raEl("line",{stroke:kit.c2,"stroke-width":2.6,"stroke-linecap":"round",opacity:.95},g);
+  P.to=seg(kit.c1,opts.belly?17:12.5); P.st=_raEl("line",{stroke:kit.c2,"stroke-width":2.6,"stroke-linecap":"round",opacity:.95},g);
   P.sp2=seg(kit.shorts,7.4); P.sp1=seg(kit.shorts,7.4);
   // perna da frente
   P.th1=seg(kit.skin,6.2); P.sh1=seg(kit.socks,5.4); P.bd1=_raEl("line",{stroke:kit.c2,"stroke-width":5.4,"stroke-linecap":"butt",opacity:.9},g); P.bt1=seg("#111111",4.2);

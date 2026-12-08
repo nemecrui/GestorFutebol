@@ -390,6 +390,7 @@ function eventCardHtml(e){
   let inner=`<div class="card" style="border-color:${e.tone==="bizarro"?"rgba(255,207,51,.4)":"rgba(59,140,255,.4)"}">
     <div class="row" style="gap:10px;align-items:flex-start;margin-bottom:8px">${eventIcon(e.icon,e.tone)}
       <div><div style="font-weight:800;font-size:15px">${e.title}</div><div style="margin-top:1px">${toneTag}</div></div></div>
+    ${(()=>{ const art=(typeof momentArtFor==="function")?momentArtFor(e):null; return art?`<div class="evart" data-art="${art}" data-v="${e.done?("r"+(e.choiceIdx!=null?e.choiceIdx:0)):"q"}" style="border-radius:10px;overflow:hidden;margin:0 0 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);line-height:0"></div>`:""; })()}
     <div style="font-size:13px;line-height:1.5;margin-bottom:10px">${e.text}</div>`;
   if(!e.done){
     inner+=e.choices.map((c,i)=>`<button class="btn sec small" data-evc="${i}" style="width:100%;margin-bottom:8px;text-align:left">${c.label}</button>`).join("");
@@ -1679,6 +1680,7 @@ function cupBlocksLeague(){
   return false;
 }
 function bindView(){
+  try{ if(typeof hydrateMomentArt==="function")hydrateMomentArt(); }catch(e){}
   document.querySelectorAll("[data-meet]").forEach(b=>b.onclick=()=>{const r=resolveBoardMeeting(b.dataset.meet);toast(r.msg);TAB="home";render();});
   document.querySelectorAll("[data-capmeet]").forEach(b=>b.onclick=()=>{if(typeof resolveCaptainMeeting==="function")resolveCaptainMeeting(b.dataset.capmeet);TAB="home";render();});
   document.querySelectorAll("[data-disc]").forEach(b=>b.onclick=()=>{if(typeof resolveDiscipline==="function")resolveDiscipline(b.dataset.disc);TAB="home";render();});

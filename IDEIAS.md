@@ -103,6 +103,8 @@ Ideias para dar mais imagem e diversão ao jogo (tudo viável no PWA, SVG/Canvas
 - ✅ 🔧 **Entrada em campo** — árbitros e equipas a sair do túnel antes do apito, tifo nos jogos grandes; toca para saltar.
 - ✅ ⚡ **Treinador no mesmo estilo** — cara a partir do nome do treinador, fato e gravata do clube, 4 poses.
 
+- ✅ 🔧 **Momentos caricatos ilustrados** (`momentos.js`) — cada evento bizarro tem uma cena animada no cartão (situação) que muda conforme a escolha (desfecho). Existentes: equipamentos cor-de-rosa, cabra no treino, dança viral, sonho do presidente, autocarro furado, provocação do rival. Novos eventos: água fria no balneário, rega automática, cão rouba a bola, bifanas na véspera, apagão no treino, o presidente quer jogar, equipamentos esquecidos (coletes), aniversário do roupeiro, trator no relvado, bola presa na árvore.
+
 **Gráficos que também divulgam**
 - ✅ 🔧 **Cartão de fim de jogo partilhável** — imagem 4:5 com emblemas, resultado (vitória/empate/derrota do teu ponto de vista), marcadores com minuto, expulsões e Homem do Jogo. No relatório do jogo (📸 Partilhar resultado) e em Início → Última jornada (serve também para quem usa Simular). `matchcards.js`.
 - ✅ 🔧 **11 da Jornada** — equipa da semana (4-3-3) da tua divisão calculada a cada jornada (notas reais para os teus, mesma fórmula para os outros), Jogador da Jornada, imagem 4:5 partilhável em Início → Última jornada. Jogadores teus no 11: notícia + moral +2.

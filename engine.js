@@ -2269,27 +2269,67 @@ const DEFAULT_EVENTS=[
    text:"Um sócio de 80 anos do {clube} nunca falhou um jogo em 50 épocas.",
    choices:[{label:"Homenageá-lo no estádio",result:"O gesto emocionou a comunidade.",fx:{rep:2,morale:2}},
             {label:"Enviar camisola assinada",result:"Um miminho que ficou na história do clube.",fx:{rep:1}}]},
-  {tone:"bizarro",cond:"any",icon:"bizarro",title:"Equipamentos cor-de-rosa",
+  {tone:"bizarro",cond:"any",icon:"bizarro",title:"Equipamentos cor-de-rosa",art:"pink",
    text:"O roupeiro do {clube} lavou as camisolas com uma peça vermelha. Ficaram... cor-de-rosa.",
    choices:[{label:"Jogar de rosa com orgulho",result:"Entraram de rosa e viraram tendência. Os adeptos aderiram!",fx:{rep:2,morale:4}},
             {label:"Comprar equipamento à pressa",result:"Gastaste uns trocos para salvar a honra.",fx:{budget:-0.05}}]},
-  {tone:"bizarro",cond:"any",icon:"cabra",title:"Invasão no relvado",
+  {tone:"bizarro",cond:"any",icon:"cabra",title:"Invasão no relvado",art:"goat",
    text:"Uma cabra fugiu de um terreno vizinho e invadiu o treino do {clube}.",
    choices:[{label:"Adotá-la como mascote",result:"A 'Cabritas' é agora mascote oficial. Virou fenómeno local!",fx:{rep:3,morale:5}},
             {label:"Chamar o dono",result:"Devolveste a cabra. Pena, dava uma boa história.",fx:{}}]},
-  {tone:"bizarro",cond:"any",icon:"telemovel",title:"Viral nas redes",
+  {tone:"bizarro",cond:"any",icon:"telemovel",title:"Viral nas redes",art:"dance",
    text:"Um vídeo de {jogador} a dançar no balneário rebentou nas redes.",
    choices:[{label:"Aproveitar a fama",result:"Deste palco à estrela. O {clube} ganhou seguidores.",fx:{rep:3}},
             {label:"Mandar focar no futebol",result:"Puseste ordem na casa. {jogador} guardou a dança para os golos.",fx:{morale:-2,board:2}}]},
-  {tone:"bizarro",cond:"any",icon:"presidente",title:"Sonho do presidente",
+  {tone:"bizarro",cond:"any",icon:"presidente",title:"Sonho do presidente",art:"dream",
    text:"O presidente do {clube} sonhou que eram campeões e quer festa já.",
    choices:[{label:"Alinhar na festa",result:"Houve arraial. A moral subiu, a carteira encolheu.",fx:{morale:6,budget:-0.08,board:2}},
             {label:"Travar o entusiasmo",result:"Puseste os pés na terra. O presidente ficou de trombas.",fx:{board:-3}}]},
-  {tone:"bizarro",cond:"any",icon:"bizarro",title:"Autocarro furado",
+  {tone:"bizarro",cond:"any",icon:"bizarro",title:"Autocarro furado",art:"bus",
    text:"O autocarro do {clube} furou um pneu a caminho do jogo.",
    choices:[{label:"Ir a pé para aquecer",result:"Chegaram a suar mas inspirados. História para contar aos netos.",fx:{morale:3}},
             {label:"Esperar pelo reboque",result:"Esperaram com calma. Sem drama.",fx:{}}]},
-  {tone:"bizarro",cond:"any",icon:"rival",title:"Provocação do rival",
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"coldwater",title:"Água fria no balneário",
+   text:"A caldeira do {clube} avariou. Os banhos depois do treino são… à moda polar.",
+   choices:[{label:"Banho frio fortalece!",result:"O plantel sobreviveu aos banhos gelados e jura que está mais rijo.",fx:{morale:-1,chem:3}},
+            {label:"Chamar o canalizador",result:"Água quente de volta. O balneário agradece.",fx:{budget:-0.02,morale:3}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"sprinkler",title:"Rega automática",
+   text:"A rega do campo ligou-se a meio da palestra do {treinador}. Ficou tudo encharcado.",
+   choices:[{label:"Rir e aproveitar para deslizar",result:"Treino de carrinhos na relva molhada. Gargalhada geral.",fx:{morale:5}},
+            {label:"Exigir explicações",result:"Ralhaste com quem ligou a rega. Ninguém volta a mexer naquele botão.",fx:{board:2,morale:-1}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"dogball",title:"Cão rouba a bola",
+   text:"Um cão vadio fugiu com a bola no aquecimento do {clube}. O plantel inteiro foi atrás dele.",
+   choices:[{label:"Adotar o cão",result:"O 'Pantufas' é o novo amigo do balneário. Os adeptos adoram-no.",fx:{rep:2,morale:3}},
+            {label:"Comprar bolas novas",result:"Saco de bolas novas. O cão ficou com a dele.",fx:{budget:-0.02}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"bifanas",title:"Bifanas na véspera",
+   text:"O dono da tasca ao lado do estádio quer oferecer bifanas a todo o plantel do {clube} na véspera do jogo.",
+   choices:[{label:"Aceitar — ninguém diz não a uma bifana",result:"Ninguém resistiu. Moral nas nuvens; a digestão logo se vê.",fx:{morale:5,chem:2}},
+            {label:"Agradecer e deixar para depois do jogo",result:"Ficou combinado para depois do jogo. O dono percebeu.",fx:{board:2}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"blackout",title:"Apagão no treino",
+   text:"Os holofotes do campo do {clube} foram abaixo a meio do treino noturno.",
+   choices:[{label:"Treinar à luz dos telemóveis",result:"Treino iluminado a telemóvel. Ficou para a história (e para as redes).",fx:{rep:2,morale:2}},
+            {label:"Mandar toda a gente para casa",result:"Treino cancelado. Amanhã há mais.",fx:{}}]},
+  {tone:"bizarro",cond:"any",icon:"presidente",art:"presplay",title:"O presidente quer jogar",
+   text:"O presidente do {clube} apareceu equipado no treino: quer jogar os últimos 5 minutos do próximo jogo.",
+   choices:[{label:"Deixá-lo treinar com o grupo",result:"O presidente rematou… e caiu. Mas saiu feliz e prometeu reforços.",fx:{board:5,morale:-1}},
+            {label:"Recusar com muito jeitinho",result:"Disseste que não. O presidente ficou amuado no banco.",fx:{board:-3,morale:2}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"bibs",title:"Equipamentos esquecidos",
+   text:"O roupeiro do {clube} deixou o saco dos equipamentos em casa. Faltam 40 minutos para o jogo.",
+   choices:[{label:"Jogar com os coletes de treino",result:"Entraram de colete fluorescente. O adversário nem queria acreditar.",fx:{rep:2,morale:2}},
+            {label:"Pedir camisolas emprestadas ao adversário",result:"O adversário emprestou o equipamento alternativo. Fair play!",fx:{rep:3,board:-1}}]},
+  {tone:"bizarro",cond:"any",icon:"adepto",art:"cake",title:"Aniversário do roupeiro",
+   text:"O Sr. Zé, roupeiro do {clube} há 30 anos, faz anos hoje. O balneário quer fazer-lhe uma surpresa.",
+   choices:[{label:"Festa com bolo e tudo",result:"Bolo, cantoria e lágrimas do Sr. Zé. O grupo está mais unido que nunca.",fx:{morale:4,chem:3,budget:-0.01}},
+            {label:"Um bolinho rápido e toca a treinar",result:"Parabéns rápidos e treino. O Sr. Zé agradeceu na mesma.",fx:{morale:1}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"tractor",title:"Trator no relvado",
+   text:"Um agricultor atravessou o campo do {clube} de trator para cortar caminho. Deixou marcas por todo o lado.",
+   choices:[{label:"Pedir-lhe que corte a relva",result:"Afinal trazia corta-relva atrelado. O campo nunca esteve tão bonito.",fx:{rep:1,morale:3}},
+            {label:"Chamar a GNR",result:"A GNR tratou do assunto. Ficaram as marcas, mas a lição foi dada.",fx:{board:2}}]},
+  {tone:"bizarro",cond:"any",icon:"bizarro",art:"tree",title:"Bola presa na árvore",
+   text:"A única bola de jogo do {clube} ficou presa numa árvore. Já lá estão também três chuteiras.",
+   choices:[{label:"Mandar o mais leve subir",result:"{jogador} subiu à árvore e salvou a bola (e as chuteiras). Herói do treino.",fx:{morale:4}},
+            {label:"Usar a bola de reserva",result:"Havia uma bola de reserva no carro do treinador. Treino retomado.",fx:{}}]},
+  {tone:"bizarro",cond:"any",icon:"rival",title:"Provocação do rival",art:"rival",
    text:"O {rivaltreinador}, do {rival}, gozou com o {clube} numa entrevista.",
    choices:[{label:"Responder à letra",result:"Não deixaste passar. Os adeptos vibraram com a picardia.",fx:{rep:2,morale:3}},
             {label:"Ficar calado e trabalhar",result:"Guardaste a resposta para o campo. A direção gostou da classe.",fx:{board:3}}]}
@@ -2303,7 +2343,7 @@ function buildEvent(tmpl){
   const rc=clubByGid(rivalOf(me().gid)); const rivalName=rc?rc.name:"clube rival";
   const rmn=(G.rival&&G.rival.name)||"o treinador rival";
   const fill=s=>String(s).replace(/\{clube\}/g,me().name).replace(/\{jogador\}/g,player?player.name:"um jogador").replace(/\{rivaltreinador\}/g,rmn).replace(/\{rival\}/g,rivalName).replace(/\{treinador\}/g,(G.manager&&G.manager.name)||"Treinador").replace(/\{epoca\}/g,G.season);
-  return {icon:tmpl.icon||"bizarro", tone:tmpl.tone||"serio", title:fill(tmpl.title), text:fill(tmpl.text),
+  return {icon:tmpl.icon||"bizarro", tone:tmpl.tone||"serio", art:tmpl.art||null, title:fill(tmpl.title), text:fill(tmpl.text),
     choices:(tmpl.choices||[]).map(c=>({label:c.label, result:fill(c.result), fx:c.fx||{}})), done:false, result:null};
 }
 function maybeEvent(){
@@ -2329,7 +2369,7 @@ function applyEventEffects(fx){ if(!fx)return;
   if(fx.chem&&G.chem!=null)G.chem=clamp(G.chem+fx.chem,30,100);
 }
 function resolveEvent(i){ const e=G.event; if(!e||e.done)return null; const c=e.choices[i]; if(!c)return null;
-  applyEventEffects(c.fx); e.result=c.result; e.done=true; addNews("📎 "+e.title+" — "+c.result); save(); return c.result; }
+  applyEventEffects(c.fx); e.result=c.result; e.done=true; e.choiceIdx=i; addNews("📎 "+e.title+" — "+c.result); save(); return c.result; }
 function dismissEvent(){ G.event=null; save(); }
 /* ---------- Rival recorrente (personagem + duelo de época + reações no feed) ---------- */
 const RIVAL_NAMES=["Zé Mourão","Toni Brandão","Quim Sequeira","Nando Peixoto","Mário Basílio","Vítor Canário","Cátia Nogueira","Rui Bastos","Paulo Trovão","Nuno Vinagre","Dídio Faria","Sérgio Cunha"];
