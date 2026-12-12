@@ -95,7 +95,8 @@ const GAME_DATA = {
 	"Antas FC": "crests/Antas_FC.png",
 	"ATL Cabeceirense": "crests/ATL_Cabeceirense.png",
 	"AD Esposende": "crests/AD_Esposende.png",
-	"Os Regadinhas": "crests/Os_Regadinhas.png"
+	"Os Regadinhas": "crests/Os_Regadinhas.png",
+	"GD Figueiredo": "crests/GD_Figueiredo.png"
   },
 
   /* ---- TREINADORES (nome do treinador e adjuntos por clube) ----
@@ -110,7 +111,7 @@ const GAME_DATA = {
     // "FC Prazins Corvite": { n:"Nome do Treinador", adjuntos:["Adjunto 1", "Adjunto 2"] }
 	"FC Prazins Corvite": { n:"Adriano Araújo", adjuntos:["Miguel Oliveira", "Marcos Pereira"] },
 	"ATL Cabeceirense": { n:"Zé Rui Moreira", adjuntos:["Zé Henrique", "Nuno Costa", "Filipe Coelho", "Bernardino Salsinha"] },
-	"AD Esposende": { n:"Alexandre Oliveira", adjuntos:["Aldemir", "Fernando Pinto", "Marco Fernandes"] }
+	"AD Esposende": { n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"] }
   },
 
   /* ---- ÓRGÃOS DE COMUNICAÇÃO (conferências de imprensa) ----

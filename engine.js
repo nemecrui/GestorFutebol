@@ -2023,7 +2023,9 @@ function renewContract(pid){
 }
 /* ---------- Taça (eliminação direta, todas as equipas) ---------- */
 function allClubShorts(){ const a=[]; G.divisions.forEach(d=>d.clubs.forEach(c=>a.push(c.short))); return a; }
-function clubByShort(sh){ for(const d of G.divisions){ const c=d.clubs.find(x=>x.short===sh); if(c)return c; } return null; }
+function clubByShort(sh){   // há siglas repetidas entre séries (ex.: CAB): procura primeiro na divisão do play-off e na tua, só depois no resto
+  const pref=[]; if(G.playoff&&G.playoff.div!=null&&G.divisions[G.playoff.div])pref.push(G.divisions[G.playoff.div]); if(G.divisions[G.myDiv])pref.push(G.divisions[G.myDiv]);
+  for(const d of pref.concat(G.divisions)){ const c=d.clubs.find(x=>x.short===sh); if(c)return c; } return null; }
 function divOfShort(sh){ for(let i=0;i<G.divisions.length;i++){ if(G.divisions[i].clubs.some(x=>x.short===sh))return i; } return -1; }
 function cupRoundName(){ const t=G.cup?G.cup.remaining.length:0; if(t<=2)return "Final"; if(t<=4)return "Meias-finais"; if(t<=8)return "Quartos-de-final"; if(t<=16)return "Oitavos-de-final"; return (G.cup.round+1)+"ª eliminatória"; }
 function cupCreate(){
