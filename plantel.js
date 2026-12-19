@@ -153,7 +153,7 @@ GAME_DATA.rosters = {
     {n:"Nicolas Timoteo", p:"LE", idade:23, pele:5, cabelo:"preto", penteado:"curto", barba:"nenhuma", esc:"T", nivel:13},
     {n:"Fábio Gomes", p:"LD", idade:28, pele:3, cabelo:"preto", penteado:"risca", barba:"curta", esc:"T", nivel:12},
     {n:"Alexandre Pinto", p:"DC", idade:26, pele:3, cabelo:"castanho", penteado:"curto", barba:"barba", esc:"T", nivel:12},
-    {n:"Tiago Monteriro", p:"DC", idade:25, pele:3, cabelo:"castanho-claro", penteado:"risca", barba:"curta", esc:"T", nivel:12},
+    {n:"Tiago Monteiro", p:"DC", idade:25, pele:3, cabelo:"castanho-claro", penteado:"risca", barba:"curta", esc:"T", nivel:12},
     {n:"Rui Barbosa", p:"DC", idade:26, pele:2, cabelo:"preto", penteado:"curto", barba:"barba", esc:"R", nivel:9},
     {n:"João Oliveira", p:"MC", idade:29, pele:4, cabelo:"preto", penteado:"rabo", barba:"nenhuma", esc:"S", nivel:10},
     {n:"Gonçalo Costa", p:"MC", idade:23, pele:2, cabelo:"castanho", penteado:"risca", barba:"cavanhaque", esc:"T", nivel:12},
