@@ -339,12 +339,13 @@ function teamMoraleAvg(club){const a=club.squad||[];return a.length?a.reduce((s,
 
 /* ---------- render ---------- */
 function header(){
-  const c=me();
+  const c=me(); phoneHeaderBadge();
   $("#hName").textContent=(G.manager&&G.manager.name)?G.manager.name:"Gestor";
   const hb=$("#hBadge"); hb.style.background=`linear-gradient(135deg,${c.c1} 0 55%,${c.c2} 55% 100%)`;
   const hcr=crestOf(c); hb.innerHTML=hcr?`<img class="crestimg" src="${hcr}" alt="${crestAlt(c)}" onerror="this.remove()">`:"";
   $("#hSub").textContent=c.name+" · "+myDivObj().name;
   const hc=$("#hCash");
+  if(G.fired){ hb.style.background="linear-gradient(135deg,#334155,#1e293b)"; hb.innerHTML=""; $("#hSub").textContent="Sem clube · ex-"+((G.unemp&&G.unemp.fromName)||c.name); hc.textContent="—"; _prevCash=null; return; }
   if(animOn() && _prevCash!=null && Math.abs(_prevCash-c.budget)>0.001){ animateNum(hc, _prevCash, c.budget, money, 600); hc.classList.remove("bump");void hc.offsetWidth;hc.classList.add("bump"); }
   else hc.textContent=money(c.budget);
   _prevCash=c.budget;
@@ -355,6 +356,7 @@ function render(){
   if(!G)return; header();
   const m=$("#main");
   if(TAB==="home")m.innerHTML=viewHome();
+  else if(G.fired&&(TAB==="squad"||TAB==="tactics"||TAB==="market"))m.innerHTML=unempNoClubHtml();
   else if(TAB==="squad")m.innerHTML=viewSquad();
   else if(TAB==="tactics")m.innerHTML=viewTactics();
   else if(TAB==="market")m.innerHTML=viewMarket();
@@ -375,6 +377,10 @@ function render(){
     toast("📈 Nível "+lv+" de treinador! "+(G.coach.points||0)+" ponto(s) para gastar.");
     G.coach.nn=[]; if(typeof save==="function")save();
   }
+  if(G.phone&&G.phone.nn&&G.phone.nn.length){                            // mensagem nova no telemóvel
+    const who=G.phone.nn[G.phone.nn.length-1], k=G.phone.nn.length; G.phone.nn=[];
+    setTimeout(()=>{ toast("📩 "+(k>1?k+" mensagens novas":"Nova mensagem: "+who)); sndDing(); },k?900:0); }
+  maybeShowCall();                                                        // o telemóvel toca (propostas, jornalistas)
 }
 function renderNav(){
   const items=[["home","🏠","Início"],["squad","👥","Plantel"],["tactics","📋","Tática"],["market","💱","Mercado"],["table","🏆","Liga"]];
@@ -494,6 +500,215 @@ function rivalCardHtml(){
       <div style="text-align:right"><div class="muted" style="font-size:11px">Confrontos</div><b>${h2h.w}V · ${h2h.d}E · ${h2h.l}D</b></div>
     </div></div>`;
 }
+/* ---------- Sem clube: ecrã de desemprego + chamadas dos presidentes ---------- */
+function unempHtml(){
+  const U=G.unemp||{wk:0,offers:[]}, c=me(), d=myDivObj(), mid=unempMid(), rl=roundsLeftMy(), wk=U.wk||0;
+  const un=mid?"jornada":"semana";
+  let h=`<div class="card center"><h2 style="color:var(--red);justify-content:center">${wk===0?"Foste despedido":"Sem clube"}</h2>`;
+  if(wk===0) h+=`<div class="muted" style="margin:6px 0 4px">A direção do ${U.fromName||c.name} dispensou-te.</div>
+      <div style="margin:2px 0 10px;font-size:13px">${G.firedReason||"—"}</div>`;
+  else h+=`<div class="muted" style="margin:6px 0 10px">Há <b style="color:var(--text)">${wk} ${un}${wk>1?"s":""}</b> sem clube · saíste do ${U.fromName||"clube"}</div>`;
+  h+=`<div class="muted" style="font-size:12px;line-height:1.45">📱 Mantém o telemóvel por perto: quando um clube precisar de treinador, o presidente liga-te. Nunca ficas mais de ${UNEMP_MAX} ${un}s sem convite.</div></div>`;
+  const open=unempOpen().filter(o=>o.st!=="ring");
+  if(open.length){
+    h+=`<div class="card"><h2>📞 Chamadas e propostas</h2>`;
+    open.forEach(o=>{ const cl=clubByGid(o.gid); if(!cl)return;
+      const until=mid?("responde antes da jornada "+(d.week+1+(o.exp-wk))):(o.exp>wk?"responde até à próxima semana":"última semana para responder");
+      h+=`<div class="row" style="gap:10px;align-items:center;margin-bottom:10px">${swatch(cl)}
+        <div style="flex:1;min-width:0"><b>${cl.name}</b><div class="muted" style="font-size:11.5px">${o.div} · ${o.st==="miss"?"📵 chamada perdida":"🤔 estás a pensar"} · ${until}</div></div>
+        <button class="btn small" data-callback="${o.id}" style="white-space:nowrap">${o.st==="miss"?"📞 Ligar":"Ver proposta"}</button></div>`; });
+    h+=`</div>`;
+  }
+  const vac=vacantClubs().filter(v=>!open.some(o=>o.gid===v.c.gid));
+  if(vac.length||G.cand){
+    h+=`<div class="card"><h2>🪑 Clubes sem treinador</h2>`;
+    if(G.cand)h+=`<div style="font-size:12.5px;margin-bottom:8px">✉️ Candidatura enviada ao <b>${G.cand.name}</b>: à espera de resposta.</div>`;
+    else h+=`<div class="muted" style="font-size:11.5px;margin-bottom:8px">Não esperes pela chamada: candidata-te. Se gostarem do teu perfil, o presidente liga-te.</div>`;
+    vac.slice(0,6).forEach(({c:cl,d:dv})=>{ const p=candChance(cl), can=candCan(cl.gid);
+      h+=`<div class="row" style="gap:8px;align-items:center;margin-bottom:8px">${swatch(cl,true)}<div style="flex:1;min-width:0"><div>${cl.name}</div><div class="muted" style="font-size:11px">${dv.name} · hipóteses ${candLabel(p)}</div></div>
+        <button class="btn small${can?"":" sec"}" data-cand="${cl.gid}" ${can?"":"disabled"} style="white-space:nowrap">${G.cand&&G.cand.gid===cl.gid?"Enviada":"Candidatar"}</button></div>`; });
+    if(vac.length>6)h+=`<button class="btn sec small" id="btnVagas" style="width:100%">Ver todas (${vac.length}) no 📱</button>`;
+    h+=`</div>`;
+  }
+  h+=`<div class="card">`;
+  if(mid && rl<=1) h+=`<div class="muted" style="font-size:12.5px;line-height:1.45;margin-bottom:8px">É a última jornada da época: escolhe uma das propostas para a terminares num clube novo.</div>`;
+  else if(mid) h+=`<button class="btn" id="btnUnempNext">⏭️ Avançar para a jornada ${d.week+1}</button><div class="muted" style="font-size:11px;margin-top:6px;text-align:center">Os jogos desta jornada são simulados sem ti.</div>`;
+  else h+=`<button class="btn" id="btnUnempNext">⏭️ Avançar uma semana (defeso)</button><div class="muted" style="font-size:11px;margin-top:6px;text-align:center">A nova época começa quando assinares por um clube.</div>`;
+  h+=`<button class="btn warn small" id="btnJobRestart" style="width:100%;margin-top:12px">↺ Recomeçar carreira do zero</button></div>`;
+  h+=`<div class="card"><h2>Notícias</h2>${(G.news||[]).slice(0,8).map(n=>`<div class="ev">${n.t}</div>`).join("")}</div>`;
+  return h;
+}
+function unempNoClubHtml(){ return `<div class="card center"><h2 style="justify-content:center">Estás sem clube</h2><div class="muted" style="font-size:13px;line-height:1.45">Quando assinares por um clube novo, o plantel, a tática e o mercado aparecem aqui.</div><button class="btn" id="btnGoHome" style="margin-top:12px">📞 Ver chamadas</button></div>`; }
+let _callOpen=false, _ringWait=0;
+function callAvatar(cl,sm){ const cr=crestOf(cl);
+  return `<div class="pcav${sm?" pcsm":""}" style="${cr?"":`background:linear-gradient(135deg,${cl.c1} 0 55%,${cl.c2} 55% 100%)`}">${cr?`<img src="${cr}" alt="${crestAlt(cl)}" onerror="this.remove()">`:`<b>${cl.short||""}</b>`}</div>`; }
+function avatarIc(ic,sm){ return `<div class="pcav${sm?" pcsm":""}" style="background:#1e293b;box-shadow:0 0 0 ${sm?3:5}px #334155"><b style="font-size:${sm?20:56}px;text-shadow:none">${ic}</b></div>`; }
+function uiBusy(){ return !!document.querySelector(".modal, .pcov, #celebrate"); }
+function maybeShowCall(){                                           // o telemóvel toca: proposta de clube ou jornalista
+  if(!G||_callOpen)return;
+  const P=G.phone||{};
+  let o=null; if(G.call){ o=offerList().find(x=>x.id===G.call)||null; if(!o||o.st!=="ring"){ G.call=null; o=null; } }
+  if(!o&&!P.ring)return;
+  clearTimeout(_ringWait);
+  _ringWait=setTimeout(()=>{ if(!G||_callOpen)return; if(uiBusy()){ maybeShowCall(); return; }   // espera que fechem outros ecrãs
+    if(o&&G.call===o.id)openIncomingCall(o); else if(G.phone&&G.phone.ring)openJorCall(G.phone.ring); },700);
+}
+function openRing(sp){
+  _callOpen=true;
+  const mo=document.createElement("div"); mo.className="pcov"+(animOn()?"":" pcstill");
+  mo.innerHTML=`<div class="pcin">
+    <div class="pctop">📞 Chamada recebida…</div>
+    <div class="pcring"><div class="pcw pcw2"></div><div class="pcw"></div>${sp.avatar}</div>
+    <div class="pcnm">${sp.name}</div>
+    <div class="pcsub">${sp.sub||"&nbsp;"}</div>
+    <div class="pcdots"><i>●</i><i>●</i><i>●</i> a tocar</div>
+    <div class="pcbtns"><button class="pcb pcno" id="cNo"><i><span>📞</span></i>Recusar</button><button class="pcb pcyes" id="cYes"><i>📞</i>Atender</button></div>
+    <div class="pchint">${sp.hint||""}</div></div>`;
+  document.body.appendChild(mo);
+  sndRingStart();
+  const end=()=>{ clearTimeout(tm); sndRingStop(); mo.remove(); _callOpen=false; };
+  const tm=setTimeout(()=>{ end(); sp.onMiss(true); },20000);
+  mo.querySelector("#cNo").onclick=()=>{ end(); sp.onMiss(false); };
+  mo.querySelector("#cYes").onclick=()=>{ end(); sp.onAnswer(); };
+}
+function openIncomingCall(o){
+  const cl=clubByGid(o.gid); if(!cl)return;
+  const un=o.mid?"jornada":"semana";
+  openRing({avatar:callAvatar(cl), name:"Presidente", sub:cl.name+" · "+o.div,
+    hint:G.fired?"Se recusares, fica em «Chamadas perdidas» até à próxima "+un+".":"Se recusares, podes ligar de volta pelo 📱 até à próxima "+un+".",
+    onMiss:(auto)=>{ callAnswer(o.id,"miss","ring"); if(auto)toast("📵 Chamada perdida: presidente do "+cl.name); render(); },
+    onAnswer:()=>openCallChat(o,"new") });
+}
+function openJorCall(R){
+  openRing({avatar:avatarIc("📰"), name:"Número desconhecido", sub:"", hint:"",
+    onMiss:(auto)=>{ jorAnswer("miss"); if(auto)toast("📵 Chamada perdida de um número desconhecido"); render(); },
+    onAnswer:()=>openJorChat(R) });
+}
+function callChat(sp){                                              // conversa durante a chamada (mensagens + respostas)
+  _callOpen=true; const A=animOn();
+  const mo=document.createElement("div"); mo.className="pcov";
+  mo.innerHTML=`<div class="pcchat"><div class="pcch">${sp.avatar}<div><b>${sp.title}</b><small>● em chamada · <span id="cT">0:00</span></small></div></div>
+    <div class="pcmsgs" id="cMsgs"></div><div class="pcopts" id="cOpts"></div></div>`;
+  document.body.appendChild(mo);
+  const msgs=mo.querySelector("#cMsgs"), opts=mo.querySelector("#cOpts");
+  let sec=0; const tiv=setInterval(()=>{ sec++; const e=mo.querySelector("#cT"); if(e)e.textContent=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); },1000);
+  const say=(html,mine)=>{ const m=document.createElement("div"); m.className="pcm"+(mine?" pcme":""); m.innerHTML=html; msgs.appendChild(m); msgs.scrollTop=msgs.scrollHeight; };
+  const close=(ms,after)=>setTimeout(()=>{ clearInterval(tiv); mo.remove(); _callOpen=false; if(after)after(); render(); },A?ms:150);
+  const showOpts=()=>{
+    opts.innerHTML=sp.opts.map(o=>`<button class="pco${o.cls?" "+o.cls:""}" data-a="${o.a}">${o.l}${o.sub?` <small>(${o.sub})</small>`:""}</button>`).join("");
+    opts.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{ const a=b.dataset.a, op=sp.opts.find(x=>x.a===a); opts.innerHTML="";
+      say(op.me||op.l.replace(/^\S+\s/,""),true); setTimeout(()=>sp.pick(a,say,close),A?500:0); }); };
+  if(!A){ sp.seq.forEach(x=>say(x)); showOpts(); return; }
+  let i=0; const next=()=>{ if(i>=sp.seq.length){ showOpts(); return; }
+    const ty=document.createElement("div"); ty.className="pcm pctyping"; ty.innerHTML="<i>●</i><i>●</i><i>●</i>"; msgs.appendChild(ty); msgs.scrollTop=msgs.scrollHeight;
+    setTimeout(()=>{ ty.remove(); say(sp.seq[i++]); setTimeout(next,350); },650); };
+  setTimeout(next,300);
+}
+function openCallChat(o,mode){
+  const cl=clubByGid(o.gid); if(!cl)return;
+  const d=G.divisions[divIdxOfGid(o.gid)], how=(mode==="new")?"ring":"back";
+  const startTxt=o.mid?("já, na jornada "+(d.week+1)):"na nova época";
+  const lines=(mode==="miss")?["Mister, obrigado por ligar de volta.", o.lines[1]]
+            :(mode==="think")?["Então mister, já pensou na nossa proposta?"]
+            :o.lines.slice();
+  const card=`A proposta é esta:<div class="pcprop"><b>Contrato:</b> ${o.mid?"até ao fim da próxima época":"2 épocas"}<br><b>Objetivo:</b> ${o.obj}<br><b>Orçamento:</b> ${money(cl.budget||0)}<br><b>Começa:</b> ${startTxt}</div>`;
+  const un=o.mid?"jornada":"semana";
+  callChat({avatar:callAvatar(cl,true), title:"Presidente do "+cl.name, seq:lines.concat([card]),
+    opts:[{l:"✅ Aceito, conte comigo",a:"yes",cls:"pcg",sub:G.fired?"":"deixas o "+me().name},
+          {l:"🤔 Deixe-me pensar",a:"think",sub:"responder até à próxima "+un},
+          {l:"🙅 Obrigado, mas não",a:"no"}],
+    pick:(a,say,close)=>{
+      if(a==="yes"){ say("Excelente! Bem-vindo ao "+cl.name+", mister. Amanhã apresentamo-lo aos jogadores."); if(typeof sndCheer==="function")sndCheer();
+        close(1500,()=>{ callAnswer(o.id,"yes",how); TAB="home"; window.scrollTo(0,0); toast("✍️ Novo clube: "+cl.name); }); }
+      else if(a==="think"){ say("Combinado. Fico à espera da sua resposta."); callAnswer(o.id,"think",how); close(1200); }
+      else { say("Compreendo. Boa sorte, mister."); callAnswer(o.id,"no",how); close(1200); } } });
+}
+function openJorChat(R){
+  const C=G.cand, nm=C?C.name:"outro clube";
+  callChat({avatar:avatarIc("📰",true), title:R.media?("Jornalista · "+R.media):"Jornalista",
+    seq:["Boa tarde, mister. Desculpe o incómodo, sou jornalista"+(R.media?" ("+R.media+")":"")+".","Consta que se candidatou a treinador do "+nm+". Confirma?"],
+    opts:[{l:"🤐 Sem comentários",a:"nada"},{l:"✅ Confirmo o interesse",a:"sim"},{l:"🙅 Não há nada disso",a:"nao"}],
+    pick:(a,say,close)=>{ say(a==="sim"?"Obrigado pela franqueza, mister!":a==="nao"?"Muito bem, fica o desmentido.":"Fica registado. Obrigado, mister."); jorAnswer(a); close(1200); } });
+}
+/* toque de telemóvel: marimba sintetizada (respeita o som); vibração no Android */
+let _ringIv=null;
+function _marimba(c,f,t,v){ const g=c.createGain(), o=c.createOscillator(), o2=c.createOscillator(), g2=c.createGain();
+  o.type="sine"; o.frequency.value=f; o2.type="sine"; o2.frequency.value=f*4;
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(v,t+0.006); g.gain.exponentialRampToValueAtTime(0.0001,t+0.55);
+  g2.gain.setValueAtTime(0.0001,t); g2.gain.linearRampToValueAtTime(v*0.25,t+0.003); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+  o.connect(g).connect(c.destination); o2.connect(g2).connect(c.destination); o.start(t); o2.start(t); o.stop(t+0.6); o2.stop(t+0.12); }
+function sndRingStart(){ sndRingStop();
+  const once=()=>{ const c=_actx(); if(c){ const t=c.currentTime+0.03, N=[659.25,987.77,880,659.25,987.77,1318.5,987.77];
+      N.forEach((f,i)=>_marimba(c,f,t+i*0.15,0.16)); }
+    vib([350,150,350]); };
+  once(); _ringIv=setInterval(once,2100); }
+function sndRingStop(){ if(_ringIv){ clearInterval(_ringIv); _ringIv=null; } try{ if(navigator.vibrate)navigator.vibrate(0); }catch(e){} }
+function sndDing(){ const c=_actx(); if(!c)return; const t=c.currentTime+0.02; _marimba(c,1318.5,t,0.12); _marimba(c,1760,t+0.12,0.1); vib(60); }
+/* ---------- 📱 Telemóvel do mister (mensagens · chamadas · vagas) ---------- */
+let _phTab="msg";
+function phoneAv(m,sm){ if(m.gid!=null){ const cl=clubByGid(m.gid); if(cl)return callAvatar(cl,sm); } return avatarIc(m.ic||"👤",sm); }
+function phWhen(at){ if(!at)return ""; return (G&&at.s!==G.season?"Ép. "+at.s+" · ":"")+"J"+(at.w||0); }
+function escH(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function phoneHeaderBadge(){ const b=$("#hPhone"); if(!b)return; const n=(G&&typeof phoneUnread==="function")?phoneUnread():0; const i=$("#hPhoneN"); if(i){ i.textContent=n>9?"9+":n; i.classList.toggle("on",n>0); } b.onclick=()=>openPhone(); }
+function openPhone(tab,thread){
+  if(!G||document.querySelector(".pphov"))return; _phTab=tab||_phTab||"msg";
+  const P=ensurePhone();
+  const mo=document.createElement("div"); mo.className="pcov pphov";
+  mo.innerHTML=`<div class="pph"><div class="pph-h"><b>📱 Telemóvel</b><button class="pph-x" id="phX">✕</button></div><div class="pph-tabs" id="phTabs"></div><div class="pph-b" id="phB"></div></div>`;
+  document.body.appendChild(mo);
+  const close=()=>{ mo.remove(); render(); };
+  mo.querySelector("#phX").onclick=close;
+  const tabs=mo.querySelector("#phTabs"), B=mo.querySelector("#phB");
+  const draw=(th)=>{
+    const nMsg=P.msgs.filter(m=>!m.read&&!m.me).length, nCall=P.calls.filter(c=>!c.seen).length+offerList().filter(o=>o.st==="miss").length, nVac=vacantClubs().length;
+    tabs.innerHTML=[["msg","💬 Mensagens",nMsg],["calls","📞 Chamadas",nCall],["vag","🪑 Vagas",nVac]].map(([k,l,n])=>`<button data-pt="${k}" class="${_phTab===k?"on":""}">${l}${n?` <i>${n}</i>`:""}</button>`).join("");
+    tabs.querySelectorAll("[data-pt]").forEach(b=>b.onclick=()=>{ _phTab=b.dataset.pt; draw(null); });
+    let h="";
+    if(_phTab==="msg"&&th){                                          // conversa
+      phoneReadThread(th);
+      const ms=P.msgs.filter(m=>m.k===th).slice().reverse(), first=ms.find(m=>!m.me)||ms[0];
+      h+=`<div class="pph-th"><button class="pph-back" id="phBack">‹</button>${first?phoneAv(first,true):""}<b>${escH(first?first.from:"")}</b></div><div class="pph-msgs">`;
+      ms.forEach(m=>{ h+=`<div class="pcm${m.me?" pcme":""}">${escH(m.txt)}<span class="pph-t">${phWhen(m.at)}</span></div>`;
+        if(m.act&&!m.me)h+=`<div class="pph-acts">${m.act.map(a=>`<button class="pco" data-pa="${m.id}" data-c="${a[1]}">${escH(a[0])}</button>`).join("")}</div>`; });
+      h+=`</div>`;
+    } else if(_phTab==="msg"){                                       // lista de contactos
+      const seen=new Set(), rows=[];
+      P.msgs.forEach(m=>{ if(seen.has(m.k))return; seen.add(m.k); const lastIn=P.msgs.find(x=>x.k===m.k&&!x.me)||m; rows.push({k:m.k,m,lastIn,n:P.msgs.filter(x=>x.k===m.k&&!x.read&&!x.me).length,act:P.msgs.some(x=>x.k===m.k&&x.act)}); });
+      if(!rows.length)h+=`<div class="muted pph-empty">Ainda não tens mensagens.<br>O presidente, o capitão, agentes e rivais escrevem-te ao longo da época.</div>`;
+      rows.forEach(r=>{ h+=`<div class="pph-row" data-th="${escH(r.k)}">${phoneAv(r.lastIn,true)}<div class="pph-rt"><b>${escH(r.lastIn.from)}</b><span>${r.m.me?"Tu: ":""}${escH(r.m.txt)}</span></div><div class="pph-rm"><small>${phWhen(r.m.at)}</small>${r.n?`<i>${r.n}</i>`:(r.act?`<i class="q">?</i>`:"")}</div></div>`; });
+    } else if(_phTab==="calls"){
+      const open=offerList().filter(o=>o.st==="miss"||o.st==="think");
+      if(open.length){ h+=`<div class="pph-sec">Propostas em aberto</div>`;
+        open.forEach(o=>{ const cl=clubByGid(o.gid); if(!cl)return; h+=`<div class="pph-row">${callAvatar(cl,true)}<div class="pph-rt"><b>Presidente do ${escH(cl.name)}</b><span>${o.st==="miss"?"📵 chamada perdida":"🤔 estás a pensar"} · ${escH(o.div)}</span></div><button class="btn small" data-pcb="${o.id}">${o.st==="miss"?"📞 Ligar":"Ver"}</button></div>`; }); }
+      h+=`<div class="pph-sec">Recentes</div>`;
+      if(!P.calls.length)h+=`<div class="muted pph-empty">Sem chamadas.</div>`;
+      P.calls.forEach(c=>{ const cl=c.gid!=null?clubByGid(c.gid):null;
+        const ic=c.st==="perdida"?`<span style="color:#ef4444">↙ perdida</span>`:c.st==="feita"?`<span style="color:#60a5fa">↗ feita</span>`:`<span style="color:#22c55e">↙ atendida</span>`;
+        h+=`<div class="pph-row">${cl?callAvatar(cl,true):avatarIc(c.ic||"📞",true)}<div class="pph-rt"><b${c.st==="perdida"?' style="color:#fca5a5"':""}>${escH(c.from)}</b><span>${ic}</span></div><div class="pph-rm"><small>${phWhen(c.at)}</small></div></div>`; });
+      phoneSeenCalls();
+    } else {                                                         // vagas + candidatura
+      if(G.cand){ const cl=clubByGid(G.cand.gid); h+=`<div class="pph-cand">${cl?callAvatar(cl,true):""}<div><b>Candidatura enviada · ${escH(G.cand.name)}</b><div class="muted" style="font-size:11.5px">À espera de resposta. Se gostarem do teu perfil, o presidente liga-te.</div></div></div>`; }
+      const vs=vacantClubs();
+      h+=`<div class="pph-sec">Clubes sem treinador</div>`;
+      if(!G.fired)h+=`<div class="muted" style="font-size:11.5px;margin:-2px 4px 8px">⚠️ Tens contrato com o ${escH(me().name)}: se a direção souber que te candidataste, a confiança desce.</div>`;
+      if(!vs.length)h+=`<div class="muted pph-empty">Neste momento todos os clubes têm treinador.<br>Quando algum clube mudar de treinador, aparece aqui.</div>`;
+      vs.forEach(({c,d})=>{ const p=candChance(c), can=candCan(c.gid);
+        h+=`<div class="pph-row">${callAvatar(c,true)}<div class="pph-rt"><b>${escH(c.name)}</b><span class="nc">${escH(d.name)} · ${escH((c.objective&&c.objective.label)||"")}</span><span class="nc">Hipóteses: <b style="color:${p>=0.6?"#22c55e":p>=0.3?"#f2c200":"#ef4444"}">${candLabel(p)}</b></span></div>
+          <button class="btn small${can?"":" sec"}" data-cand="${c.gid}" ${can?"":"disabled"}>${G.cand&&G.cand.gid===c.gid?"Enviada":"Candidatar-me"}</button></div>`; });
+    }
+    B.innerHTML=h;
+    if(th){ const ml=B.querySelector(".pph-msgs"); if(ml)ml.scrollTop=ml.scrollHeight; }
+    const bk=B.querySelector("#phBack"); if(bk)bk.onclick=()=>draw(null);
+    B.querySelectorAll("[data-th]").forEach(r=>r.onclick=()=>draw(r.dataset.th));
+    B.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{ const r=phoneAct(+b.dataset.pa,b.dataset.c);
+      if(r.go&&r.go.market){ mo.remove(); TAB="market"; render(); const p=(G.freeAgents||[]).find(x=>x.id===r.go.pid); if(p&&typeof openScout==="function")openScout(p,{}); return; }
+      draw(th); });
+    B.querySelectorAll("[data-pcb]").forEach(b=>b.onclick=()=>{ const o=offerList().find(x=>String(x.id)===b.dataset.pcb); if(!o)return; mo.remove(); openCallChat(o,o.st); });
+    B.querySelectorAll("[data-cand]").forEach(b=>b.onclick=()=>{ const r=candApply(+b.dataset.cand); toast(r.msg); draw(null); });
+    phoneHeaderBadge();
+  };
+  draw(thread||null);
+}
 function viewHome(){
   const c=me(), d=myDivObj(), table=sortedTable(d);
   const rank=table.findIndex(x=>x.id===G.myId)+1;
@@ -507,22 +722,7 @@ function viewHome(){
       <button class="btn sec small" id="btnInstallX" title="Agora não" style="padding:6px 10px">✕</button></div>`;
   }
   if(G.event && !G.fired) h+=eventCardHtml(G.event);
-  if(G.fired){
-    let fh=`<div class="card center"><h2 style="color:var(--red);justify-content:center">Foste despedido</h2>
-      <div class="muted" style="margin:6px 0 4px">A direção do ${c.name} dispensou-te.</div>
-      <div style="margin:2px 0 12px;font-size:13px">${G.firedReason||"—"}</div>`;
-    const midFire = !G.seasonDone && myDivObj().week < myDivObj().fixtures.length;
-    if((G.offers||[]).length){
-      fh+=`<div class="muted" style="font-size:12px;margin-bottom:8px;line-height:1.4">${midFire
-        ? "Assumindo agora, <b style=\"color:var(--accent)\">continuas esta época</b> a partir da jornada "+(myDivObj().week+1)+" (herdas a posição do clube), com algumas jornadas de margem."
-        : "Escolhendo um clube, <b style=\"color:var(--accent)\">começas uma época nova</b> nesse clube."}</div>`;
-      fh+=`<div class="muted" style="font-size:13px;margin-bottom:8px">Clubes interessados em ti:</div>`;
-      G.offers.forEach((o,i)=>{fh+=`<button class="btn sec" data-job="${i}" style="margin-bottom:8px">Assumir ${o.name} · ${G.divisions[o.divIdx].name} <span style="opacity:.7;font-weight:600">(${midFire?"continuar época":"nova época"})</span></button>`;});
-    } else { fh+=`<div class="muted" style="margin-bottom:8px">Sem propostas de momento.</div>`; }
-    fh+=`<button class="btn warn small" id="btnJobRestart" style="width:100%;margin-top:4px">↺ Recomeçar carreira do zero</button></div>`;
-    fh+=`<div class="card"><h2>Notícias</h2>${(G.news||[]).slice(0,6).map(n=>`<div class="ev">${n.t}</div>`).join("")}</div>`;
-    return fh;
-  }
+  if(G.fired) return unempHtml();                                       // sem clube: chamadas, vagas, avançar jornadas
   if(G.meeting&&G.meeting.active){
     h+=`<div class="card" style="border-color:var(--red)"><h2 style="color:var(--red)">Reunião com a direção</h2>
       <div style="font-size:13px;margin-bottom:10px">A direção está preocupada com ${G.meeting.reason}. Que resposta lhes dás?</div>
@@ -1787,6 +1987,12 @@ function bindView(){
   const sn=$("#supNo");if(sn)sn.onclick=()=>{ supportAskHide(); const c=$("#supCard"); if(c)c.remove(); };
   const br=$("#btnReset");if(br)br.onclick=()=>{if(confirm("Apagar o jogo atual e começar de novo?")){Promise.resolve(wipe()).then(boot);}};
   document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{takeNewJob(+b.dataset.job);TAB="home";render();});
+  const bun=$("#btnUnempNext");if(bun)bun.onclick=()=>{ const r=unempAdvance(); if(!r.ok){ if(r.blocked)toast("Última jornada: escolhe uma proposta"); return; }
+    toast(r.mid?"Jornada "+myDivObj().week+" simulada":"Passou uma semana"); render(); window.scrollTo(0,0); };
+  document.querySelectorAll("[data-callback]").forEach(b=>b.onclick=()=>{ const o=unempOpen().find(x=>String(x.id)===b.dataset.callback); if(o)openCallChat(o,o.st); });
+  const bgh=$("#btnGoHome");if(bgh)bgh.onclick=()=>{TAB="home";render();};
+  document.querySelectorAll("#main [data-cand]").forEach(b=>b.onclick=()=>{ const r=candApply(+b.dataset.cand); toast(r.msg); render(); });
+  const bvg=$("#btnVagas");if(bvg)bvg.onclick=()=>openPhone("vag");
   const bjr=$("#btnJobRestart");if(bjr)bjr.onclick=()=>{if(confirm("Recomeçar carreira do zero?")){Promise.resolve(wipe()).then(boot);}};
   document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>{const r=acceptOffer(+b.dataset.accept);if(r.msg)toast(r.msg);render();});
   document.querySelectorAll("[data-reject]").forEach(b=>b.onclick=()=>{rejectOffer(+b.dataset.reject);render();});
@@ -1876,7 +2082,7 @@ function boot(){
   document.getElementById("splash")?.remove();
   applyAnimClass();                          // respeita a preferência de animações / reduzir movimento
   requestPersist();                          // pede ao browser para não despejar a gravação
-  load().then(ok=>{ if(ok&&G){if(typeof ensureCareer==="function")ensureCareer();if(typeof ensureRoles==="function")ensureRoles();if(typeof ensureDays==="function")ensureDays();if(typeof ensureTraits==="function")ensureTraits();if(typeof ensureInstr==="function")ensureInstr();if(typeof ensureAch==="function")ensureAch();if(typeof ensureCoach==="function")ensureCoach();if(typeof ensureSupport==="function")ensureSupport();if(typeof ensureCoaches==="function")ensureCoaches();if(typeof ensurePitch==="function")ensurePitch();if(G.press&&!G.press.qs)G.press=null;TAB="home";render(); if(hasNewsNew())setTimeout(()=>{ if(G)openNews(); },700);}
+  load().then(ok=>{ if(ok&&G){if(typeof ensureCareer==="function")ensureCareer();if(typeof ensureRoles==="function")ensureRoles();if(typeof ensureDays==="function")ensureDays();if(typeof ensureTraits==="function")ensureTraits();if(typeof ensureInstr==="function")ensureInstr();if(typeof ensureAch==="function")ensureAch();if(typeof ensureCoach==="function")ensureCoach();if(typeof ensureSupport==="function")ensureSupport();if(typeof ensureUnemp==="function")ensureUnemp();if(typeof ensureCoaches==="function")ensureCoaches();if(typeof ensurePitch==="function")ensurePitch();if(G.press&&!G.press.qs)G.press=null;TAB="home";render(); if(hasNewsNew())setTimeout(()=>{ if(G)openNews(); },700);}
     else{ markNewsSeen(); splashScreen(); }
     if(!_cloudBootDone){ _cloudBootDone=true; setTimeout(cloudAfterBoot,400); } });
 }

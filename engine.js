@@ -432,7 +432,7 @@ function teamStrength(club,lineup,formation,mentality){
   const def=defs.length?(avg(defs)*defs.length+gk*1.4)/(defs.length+1.4):(gk||55);
   const mid=avg(mids), atk=avg(atts);
   const men=MENTAL[mentality];
-  const mine=(typeof G!=="undefined"&&G&&G.myId!=null&&club===me());
+  const mine=(typeof G!=="undefined"&&G&&!G.fired&&G.myId!=null&&club===me());
   const cm=mine?chemFactor():1;                                                     // química só afeta a tua equipa
   const cap=mine?captainFactor():1;                                                 // capitão dá um pequeno empurrão
   const co=(mine&&typeof coachHas==="function"&&coachHas("tatico"))?1.02:1;         // perk Tático: reforço subtil
@@ -458,7 +458,7 @@ function ensureRoles(){
   return G.roles;
 }
 function setRole(role,pid){ ensureRoles(); if(["captain","penalty","freekick","corner"].indexOf(role)<0)return G.roles; G.roles[role]=(pid==null?null:pid); save(); return G.roles; }
-function isUserClub(club){ return typeof me==="function" && G && G.myId!=null && club===me(); }
+function isUserClub(club){ return typeof me==="function" && G && !G.fired && G.myId!=null && club===me(); }
 function roleTakerId(club,lineup,gone,role,attr){                  // batedor escolhido (se estiver em campo) ou o melhor por atributo
   if(isUserClub(club) && G.roles && G.roles[role]!=null){
     const rid=G.roles[role];
@@ -792,7 +792,7 @@ function simulate(home,away,hLine,aLine,eHome,eAway){
   const aS=teamStrength(away,aLine,"4-4-2",pick(["Defensivo","Equilibrado","Equilibrado","Atacante"]));
   hS.atk*=eHome;hS.mid*=eHome;hS.def*=eHome; aS.atk*=eAway;aS.mid*=eAway;aS.def*=eAway;
   let uRateH=1,uRateA=1,uFoulH=1,uFoulA=1;                          // instruções táticas do utilizador
-  const uH=(typeof me==="function"&&home===me()), uA=(typeof me==="function"&&away===me());
+  const uH=(typeof me==="function"&&!G.fired&&home===me()), uA=(typeof me==="function"&&!G.fired&&away===me());
   if((uH||uA)&&typeof instrEffect==="function"){ const eE=instrEffect(uH?eHome:eAway); const uS=uH?hS:aS, oS=uH?aS:hS;
     uS.atk*=eE.uAtk;uS.mid*=eE.uMid;uS.def*=eE.uDef; oS.atk*=eE.oAtk;oS.mid*=eE.oMid;oS.def*=eE.oDef;
     if(uH){uRateH=eE.uRate;uRateA=eE.oRate;uFoulH=eE.uFoul;} else {uRateA=eE.uRate;uRateH=eE.oRate;uFoulA=eE.uFoul;} }
@@ -863,7 +863,7 @@ function rollInjury(){ const r=Math.random();
 function injuryLabel(w){ return w<=2?"ligeira":w<=5?"moderada":w<=9?"grave":"muito grave"; }
 /* ---------- suspensões (vermelho + acumulação de amarelos) ---------- */
 function applyMatchSuspensions(club, events){
-  const mine=(typeof G!=="undefined"&&G&&G.myId!=null&&club===me());
+  const mine=(typeof G!=="undefined"&&G&&!G.fired&&G.myId!=null&&club===me());
   club.squad.forEach(p=>{ if((p.banMatches||0)>0)p.banMatches--; });               // quem estava suspenso cumpriu 1 jogo
   const newBans=[];
   (events||[]).forEach(e=>{ if(e.type==="red"){ const p=club.squad.find(x=>x.id===e.pid); if(p){ const add=e.second?1:2; p.banMatches=(p.banMatches||0)+add; newBans.push({p,reason:e.second?"2º amarelo":"vermelho direto",games:add}); } } });
@@ -1116,6 +1116,8 @@ function playWeek(preMy){
   }
   if(G.grace>0)G.grace--;                    // margem após assumir um clube a meio da época
   G.divisions.forEach((d,di)=>{ if(di!==G.myDiv&&d.week<d.fixtures.length)simRound(d,null,false); });
+  coachMarketTick();                         // a IA despede/contrata treinadores (vagas)
+  phoneTick();                               // mensagens no telemóvel (presidente, capitão, rival, agentes)
   G.week=myD.week; advanceMonth();
   transferWindowState();                     // abre/fecha as janelas (set / jan) conforme o mês
   if(myD.week>=myD.fixtures.length){
@@ -1310,6 +1312,8 @@ function newSeason(){
   G.myTier=myDivObj().tier;
   let myMove = G.myTier<oldTier ? "up" : (G.myTier>oldTier ? "down" : null);
   G.season++; G.week=0; G.seasonDone=false; G.date="Set"; G.windowOpen=false; G.budgetAsked=false;
+  G.divisions.forEach(d=>d.clubs.forEach(c=>{ if(c.vacant&&c.gid!==mineGid&&!(G.cand&&G.cand.gid===c.gid))coachHire(c); }));   // vagas preenchidas no defeso
+  G.jobOffers=[]; if(G.phone){ G.phone.ring=null; G.phone.jring=null; }
   G.lineup=autoPickLineup(me(),G.formation);
   G.manager.seasons=(G.manager.seasons||0)+1; setObjectives(); pickRival(true);
   const kitty=budgetForObjective(G.myTier,me().objective);            // verba nova conforme aspiração desta época
@@ -1540,6 +1544,7 @@ function boardAfterUserMatch(){
   else if(G.support.approval>86 && Math.random()<0.3)addNews("📣 Os adeptos estão rendidos ao trabalho do treinador.");
 }
 function evaluateBoard(meRank){
+  if(G.fired)return;                         // já despedido nesta jornada
   const obj=me().objective||{target:myDivObj().clubs.length,label:"—"};
   const met=meRank<=obj.target;
   G.contract.seasonsLeft--;
@@ -1552,14 +1557,161 @@ function evaluateBoard(meRank){
   } else {
     const miss=meRank-obj.target;
     G.manager.reputation=clamp(G.manager.reputation-6,0,100);
-    G.board.confidence=clamp(G.board.confidence-25,0,100);
-    if(G.board.confidence<=10||miss>=3||G.contract.seasonsLeft<=0) fireManager("Resultados abaixo do esperado — objetivo \""+obj.label+"\" falhado ("+meRank+"º).");
+    const recent=G.joinedAt&&G.joinedAt.season===G.season&&(myDivObj().fixtures.length-G.joinedAt.wk)<12;   // chegaste a meio da época
+    if(recent){ G.board.confidence=clamp(G.board.confidence+20,0,100); if(G.contract.seasonsLeft<=0)G.contract.seasonsLeft=1;
+      addNews("Objetivo falhado ("+obj.label+"), mas chegaste a meio da época: a direção vai avaliar-te na próxima."); G.fired=false; }
+    else if(G.board.confidence<=10||miss>=3||G.contract.seasonsLeft<=0) fireManager("Resultados abaixo do esperado — objetivo \""+obj.label+"\" falhado ("+meRank+"º).");
     else { addNews("Objetivo falhado ("+obj.label+"). A direção deu-te mais uma época para corrigir."); G.fired=false; }
   }
   if(!G.fired && Math.random()<0.04) fireManager(pick(firingReasons()));
 }
-function fireManager(reason){ G.fired=true; G.firedReason=reason||"Decisão da direção."; addNews("A direção do "+me().name+" dispensou-te: "+G.firedReason); G.offers=makeJobOffers(); }
-function makeJobOffers(){
+/* ---------- Mercado de treinadores: despedimento, desemprego, vagas e chamadas ----------
+   Ao ser despedido ficas SEM CLUBE: as jornadas avançam sem ti (tudo simulado) e os presidentes
+   de clubes com vaga ligam-te (G.call → ecrã de chamada). Nunca ficas mais de UNEMP_MAX jornadas
+   sem convite. Os clubes da IA também mudam de treinador (incluindo treinadores reais do data.js). */
+const UNEMP_MAX=5;
+function ensureMarket(){ if(!G.cmk)G.cmk={tick:0}; return G.cmk; }
+function divIdxOfGid(gid){ for(let di=0;di<G.divisions.length;di++){ if(G.divisions[di].clubs.some(c=>c.gid===gid))return di; } return -1; }
+function unempMid(){ const d=myDivObj(); return !G.seasonDone && d.week<d.fixtures.length; }
+function roundsLeftMy(){ const d=myDivObj(); return Math.max(0,d.fixtures.length-d.week); }
+function coachLeaves(c){                                           // clube da IA fica sem treinador (entra um interino)
+  const old=c.coach||"o treinador";
+  c.coachOut=true; c.vacant={t:ensureMarket().tick, fill:ri(1,3)};
+  c.coach=randName(); c.coachInterim=true; c.assistants=[randName(),randName()];
+  return old;
+}
+function coachHire(c){ c.vacant=null; c.coachInterim=false; c.coachOut=true; c.coach=randName(); }
+function coachMarketTick(){                                        // 1× por jornada: IA despede e contrata treinadores
+  const M=ensureMarket(); M.tick++;
+  if(!G.fired&&G.jobOffers&&G.jobOffers.length){                 // propostas com clube: caducam ao fim de uma jornada
+    G.jobOffers.forEach(o=>{ if(o.st==="ring")o.st="miss"; if(o.expT<M.tick){ o.st="gone"; addNews("📵 Caducou a proposta: "+o.name+"."); } });
+    G.jobOffers=G.jobOffers.filter(o=>o.st!=="gone"); }
+  const held=new Set(offerList().map(o=>o.gid)); if(G.cand)held.add(G.cand.gid);
+  G.divisions.forEach((d,di)=>d.clubs.forEach(c=>{
+    if(c.vacant && !held.has(c.gid) && !isUserClub(c) && M.tick-c.vacant.t>=c.vacant.fill){
+      coachHire(c); if(G.fired||di===G.myDiv)addNews("🤝 "+c.name+": "+c.coach+" é o novo treinador."); } }));
+  G.divisions.forEach((d,di)=>{
+    if(d.week<6||d.fixtures.length-d.week<3)return;                // só a meio da época
+    const t=sortedTable(d), n=t.length; let done=false;
+    t.slice(Math.max(0,n-3)).forEach((c,k)=>{
+      if(done||c.vacant||isUserClub(c)||held.has(c.gid))return;
+      if(Math.random()<0.012+0.006*k){ const old=coachLeaves(c); done=true;
+        if(G.fired||di===G.myDiv)addNews("🔁 "+c.name+" e o treinador "+old+" separaram-se. "+c.coach+" assume interinamente."); }
+    });
+  });
+  candTick();                                                      // resposta a uma candidatura tua
+  const P=ensurePhone();
+  if(P.jring&&!G.fired&&G.cand&&G.cand.gid===P.jring.gid&&M.tick>P.jring.at&&!G.call){   // um jornalista liga sobre a candidatura
+    const md=(typeof pickMedia==="function")?pickMedia():null; P.ring={kind:"jor", gid:P.jring.gid, media:md?md.nome:null}; P.jring=null; }
+  else if(P.jring&&(!G.cand||G.cand.gid!==P.jring.gid))P.jring=null;
+}
+function fireManager(reason){
+  if(G.fired)return;
+  const old=me();
+  G.fired=true; G.firedReason=reason||"Decisão da direção."; G.offers=null; G.jobOffers=[];
+  if(G.phone){ G.phone.ring=null; G.phone.jring=null; }
+  addNews("A direção do "+old.name+" dispensou-te: "+G.firedReason);
+  coachLeaves(old);
+  G.unemp={wk:0, offers:[], called:[old.gid], from:old.gid, fromName:old.name, since:G.season};
+  G.call=null;
+  if(unempMid() && roundsLeftMy()<=1)unempRing(true);              // última jornada: alguém liga já
+}
+function ensureUnemp(){                                            // gravações antigas (despedido com 3 propostas fixas)
+  if(!G||!G.fired||G.unemp)return;
+  const c=me();
+  G.unemp={wk:0, offers:[], called:[c.gid], from:c.gid, fromName:c.name, since:G.season};
+  if(!c.vacant)coachLeaves(c);
+  (G.offers||[]).forEach(o=>{ const cl=G.divisions[o.divIdx]&&G.divisions[o.divIdx].clubs.find(x=>x.short===o.short); if(cl){ const of=makeCallOfferFor(cl,"vaga"); of.st="think"; } });
+  G.offers=null; G.call=null;
+}
+function offerList(){ if(G.fired)return (G.unemp&&G.unemp.offers)||[]; if(!G.jobOffers)G.jobOffers=[]; return G.jobOffers; }   // propostas (sem clube ou com clube)
+function unempOpen(){ return offerList().filter(o=>o.st!=="gone"); }
+function callLines(c,why){
+  const U=G.unemp||{}, rep=(G.manager&&G.manager.reputation)||40, o=c.objective||{};
+  const greet=pick(["Boa tarde, mister.","Mister, desculpe ligar assim de repente.","Olá mister, fala o presidente do "+c.name+".","Mister, tem dois minutos?"]);
+  const l1 = !G.fired ? (why==="cand"?"Recebemos a sua candidatura e gostámos muito do que lemos.":"Sei que tem contrato com o "+me().name+", mas gostávamos muito de o ter connosco.")
+           : rep>=62 ? "Acompanho o seu trabalho há muito tempo e gostava muito de o ter connosco."
+           : why==="cand" ? "Recebemos a sua candidatura e gostámos do que lemos."
+           : (U.fromName ? pick(["Vi o que fez no "+U.fromName+" e acho que merece outra oportunidade.","O que aconteceu no "+U.fromName+" não muda a opinião que tenho de si."])
+           : "Sabemos que está livre e queremos dar-lhe uma oportunidade.");
+  const l2 = why==="saiu" ? "O nosso treinador saiu esta semana e precisamos de alguém já."
+           : why==="pre"  ? "Estamos a preparar a nova época e queremos mudar de rumo."
+           : why==="cand" ? "Ainda não temos treinador e o seu perfil agrada-nos."
+           : "Estamos sem treinador e queremos alguém com ideias.";
+  const l3 = {promo:"Queremos alguém que acredite na subida.", title:"Queremos lutar pelo título.", top:"Queremos alguém que nos leve lá para cima.",
+              survive:"O objetivo é manter a categoria.", mid:"Queremos uma época tranquila e crescer."}[o.type]||"";
+  return [greet+" "+l1, (l2+" "+l3).trim()];
+}
+function makeCallOfferFor(c,why){
+  const U=G.unemp, di=divIdxOfGid(c.gid), d=G.divisions[di], mid=unempMid();
+  const o={id:(Date.now()%1e9)+ri(0,999), gid:c.gid, name:c.name, div:d.name, st:"ring", exp:U?U.wk+1:null, expT:ensureMarket().tick+1,
+           mid, jor:mid?d.week+1:null, obj:(c.objective&&c.objective.label)||"—", lines:callLines(c,why), why};
+  offerList().push(o); if(U&&U.called.indexOf(c.gid)<0)U.called.push(c.gid);
+  return o;
+}
+function unempRing(force){                                         // escolhe quem liga (vaga existente ou cria uma)
+  const U=G.unemp; if(!U)return null;
+  const mid=unempMid(), rep=G.manager.reputation, openG=new Set(unempOpen().map(o=>o.gid));
+  const all=[];
+  G.divisions.forEach((d,di)=>{ if(mid && d.week>=d.fixtures.length)return;
+    d.clubs.forEach(c=>{ if(c.gid===U.from||openG.has(c.gid))return; all.push({c,r:squadRating(c)}); }); });
+  if(!all.length)return null;
+  all.sort((a,b)=>a.r-b.r);
+  const top=Math.max(4,Math.floor(all.length*(0.2+rep/220)));
+  let pool=all.slice(0,top);
+  const fresh=pool.filter(x=>U.called.indexOf(x.c.gid)<0); if(fresh.length)pool=fresh;
+  const vac=pool.filter(x=>x.c.vacant);
+  const ch=(vac.length&&(force||Math.random()<0.85))?pick(vac):pick(pool);
+  const c=ch.c; let why="vaga";
+  if(!c.vacant){ const old=coachLeaves(c); why=mid?"saiu":"pre";
+    addNews(mid?"🔁 "+c.name+" e o treinador "+old+" separaram-se.":"🔁 "+c.name+" não vai continuar com o treinador "+old+"."); }
+  const o=makeCallOfferFor(c,why);
+  G.call=o.id;
+  return o;
+}
+function unempCallChance(){
+  const U=G.unemp, w=U.wk, mid=unempMid(), none=unempOpen().length===0;
+  if(none && (w>=UNEMP_MAX-1 || (mid && roundsLeftMy()<=2)))return 1;   // garantia: nunca mais de 5 jornadas sem convite
+  const base=mid?([0,0.3,0.45,0.6,0.8][w]||0.5):([0,0.55,0.8,1][w]||1);
+  return clamp(base+(G.manager.reputation-40)/200-(none?0:0.25),0.05,1);
+}
+function unempAdvance(){                                           // "Avançar jornada" sem clube (ou semana de pré-época)
+  const U=G.unemp; if(!G.fired||!U)return {ok:false};
+  const mid=unempMid();
+  if(mid && roundsLeftMy()<=1)return {ok:false, blocked:true};
+  if(mid){
+    if(typeof cupAvailable==="function" && cupAvailable())cupAdvanceRound();   // a Taça segue (só IA)
+    G.divisions.forEach(d=>{ if(d.week<d.fixtures.length)simRound(d,null,false); });
+    G.week=myDivObj().week; advanceMonth(); transferWindowState();
+  }
+  U.wk++;
+  const gone=[];
+  U.offers.forEach(o=>{ if(o.st==="ring")o.st="miss"; if(o.exp<U.wk){ o.st="gone"; gone.push(o); } });
+  gone.forEach(o=>{ addNews("📵 Caducou a proposta: "+o.name+"."); const c=clubByGid(o.gid); if(c&&c.vacant)c.vacant.t=ensureMarket().tick-c.vacant.fill+1; });
+  U.offers=U.offers.filter(o=>o.st!=="gone");
+  G.call=null;
+  if(mid)coachMarketTick(); else candTick();                       // vagas da IA + resposta a candidaturas
+  let call=G.call?U.offers.find(o=>o.id===G.call)||null:null;
+  if(!call && Math.random()<unempCallChance())call=unempRing(false);
+  save();
+  return {ok:true, mid, call, gone:gone.length};
+}
+function callAnswer(id,choice,how){                                // "yes" | "think" | "no" | "miss" · how: "ring" | "back"
+  const L=offerList(); const o=L.find(x=>x.id===id); if(!o)return {ok:false};
+  if(G.call===id)G.call=null;
+  if(how!=="back"||choice!=="miss")phoneCall("Presidente do "+o.name,o.gid,choice==="miss"?"perdida":(how==="back"?"feita":"atendida"));
+  if(choice==="yes"){ const di=divIdxOfGid(o.gid), ci=di>=0?G.divisions[di].clubs.findIndex(c=>c.gid===o.gid):-1; if(ci<0)return {ok:false};
+    if(!G.fired){ const old=me(); addNews("👋 Deixaste o "+old.name+" para assumir o "+o.name+".");
+      if(G.phone&&G.phone.denied===o.gid){ G.manager.reputation=clamp(G.manager.reputation-3,0,100); addNews("📰 Tinhas desmentido o interesse no "+o.name+"… a imprensa não perdoou (reputação −3)."); }
+      coachLeaves(old); G.jobOffers=[]; G.cand=null; }
+    if(G.phone){ G.phone.denied=null; G.phone.ring=null; G.phone.jring=null; }
+    addNews("📞 Aceitaste o convite do presidente do "+o.name+"."); takeClub(di,ci); return {ok:true, joined:true}; }
+  if(choice==="no"){ const U=G.fired?G.unemp:{offers:L}; if(G.fired)U.offers=U.offers.filter(x=>x!==o); else G.jobOffers=L.filter(x=>x!==o); const c=clubByGid(o.gid); if(c&&c.vacant)c.vacant.t=ensureMarket().tick-c.vacant.fill;
+    if(G.fired&&unempMid()&&roundsLeftMy()<=1&&!unempOpen().length)unempRing(true);
+    save(); return {ok:true}; }
+  o.st=(choice==="think")?"think":"miss"; save(); return {ok:true};
+}
+function makeJobOffers(){                                          // (legado) 3 clubes possíveis, dos mais fracos para cima conforme reputação
   const all=[];
   G.divisions.forEach((d,di)=>d.clubs.forEach(c=>{ if(!(di===G.myDiv&&c.id===G.myId))all.push({divIdx:di,short:c.short,name:c.name,rating:squadRating(c)}); }));
   all.sort((a,b)=>a.rating-b.rating);
@@ -1568,29 +1720,164 @@ function makeJobOffers(){
   for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
   return pool.slice(0,3);
 }
-function takeNewJob(i){
+function takeNewJob(i){                                            // (legado) assumir uma das G.offers
   const off=G.offers&&G.offers[i]; if(!off)return false;
   const ci=G.divisions[off.divIdx].clubs.findIndex(c=>c.short===off.short); if(ci<0)return false;
-  const midSeason = !G.seasonDone && G.divisions[off.divIdx].week < G.divisions[off.divIdx].fixtures.length;
-  G.myDiv=off.divIdx; G.myId=ci; G.contract={seasonsLeft:2}; G.fired=false; G.offers=null; G.firedReason=null;
-  G.meeting=null; G.shortObjective=null;
+  return takeClub(off.divIdx,ci);
+}
+function takeClub(di,ci){
+  const midSeason = !G.seasonDone && G.divisions[di].week < G.divisions[di].fixtures.length;
+  G.myDiv=di; G.myId=ci; G.contract={seasonsLeft:2}; G.fired=false; G.offers=null; G.firedReason=null;
+  G.meeting=null; G.shortObjective=null; G.unemp=null; G.call=null; G.cand=null; G.jobOffers=[];
+  G.press=null; G.event=null; G.playerReq=null; G.discipline=null; G.capMeeting=null; G.support=null;
+  const nc=me(); nc.vacant=null; nc.coachInterim=false; nc.coachOut=true; if(G.manager&&G.manager.name)nc.coach=G.manager.name;
+  if(G.cup&&G.cup.active)G.cup.userAlive=(G.cup.remaining||[]).indexOf(nc.gid)>=0;
   if(midSeason){
     // continua a MESMA época a partir da jornada atual, com o novo clube
     G.board={confidence:(me().objective?me().objective.baseConf:55)};
-    G.chem=65; G.lastXI=[]; G.grace=5;
+    G.chem=65; G.lastXI=[]; G.grace=5; G.joinedAt={season:G.season, wk:myDivObj().week};
+    if(typeof pickRival==="function")pickRival(false);              // rival passa a ser da nova série
     G.seasonStartBudget=me().budget; G.budgetGranted=0;
     G.lineup=autoPickLineup(me(),G.formation,[...unavailable(me())]);
     const jornada=(myDivObj().week||0)+1;
     addNews("Assumiste o comando do "+me().name+" a meio da época (jornada "+jornada+"). Tens algumas jornadas de margem com a nova direção.");
     save();
   } else {
+    G.joinedAt=null;
     addNews("Assumiste o comando do "+me().name+".");
     newSeason();
   }
   careerNewSpell();                          // regista a passagem por este clube na história de carreira
+  ensureSupport();                           // adeptos do novo clube (começam neutros)
   startGap();
   return true;
 }
+/* ---------- Telemóvel do mister: mensagens, registo de chamadas e candidaturas ----------
+   G.phone = {msgs:[{id,k,from,gid?,ic?,txt,at,read,me?,ty,act?,done?}], calls:[...], cd:{}, ring:null, jring:null}
+   Contactos: presidente do teu clube, capitão, treinador rival, agentes, jornalistas e presidentes de outros clubes.
+   Efeitos sempre ligeiros (±2/3 de moral ou confiança). */
+function ensurePhone(){ if(!G.phone)G.phone={msgs:[],calls:[],cd:{}}; const P=G.phone; if(!P.msgs)P.msgs=[]; if(!P.calls)P.calls=[]; if(!P.cd)P.cd={}; if(!P.candDone)P.candDone=[]; return P; }
+function phoneNow(){ const d=myDivObj(); return {s:G.season, w:(d&&d.week)||0}; }
+function phoneMsg(k,from,txt,opt){ const P=ensurePhone();
+  const m=Object.assign({id:(Date.now()%1e9)+ri(0,99999), k, from, txt, at:phoneNow(), t:ensureMarket().tick, read:false, ty:"info"}, opt||{});
+  P.msgs.unshift(m); if(P.msgs.length>90)P.msgs.length=90; P.nn=(P.nn||[]); if(!m.silent)P.nn.push(from); return m; }
+function phoneCall(from,gid,st,extra){ const P=ensurePhone();
+  P.calls.unshift(Object.assign({id:(Date.now()%1e9)+ri(0,99999), from, gid, st, at:phoneNow(), seen:st!=="perdida"}, extra||{}));
+  if(P.calls.length>40)P.calls.length=40; }
+function phoneUnread(){ const P=ensurePhone(); return P.msgs.filter(m=>!m.read&&!m.me).length+P.calls.filter(c=>!c.seen).length; }
+function phoneReadThread(k){ ensurePhone().msgs.forEach(m=>{ if(m.k===k)m.read=true; }); }
+function phoneSeenCalls(){ ensurePhone().calls.forEach(c=>c.seen=true); }
+function phoneCd(key,n){ const P=ensurePhone(), t=ensureMarket().tick; if(P.cd[key]!=null && t-P.cd[key]<n)return false; P.cd[key]=t; return true; }
+function userLastResults(n){
+  const d=myDivObj(), out=[], from=(G.joinedAt&&G.joinedAt.season===G.season)?G.joinedAt.wk:0;
+  for(let i=d.results.length-1;i>=from&&out.length<n;i--){ const m=(d.results[i]||[]).find(x=>x.h===G.myId||x.a===G.myId); if(!m)continue;
+    const isH=m.h===G.myId, gf=isH?m.hg:m.ag, ga=isH?m.ag:m.hg; out.push(gf>ga?"W":gf<ga?"L":"D"); }
+  return out; }
+function nextUserOpp(){ const d=myDivObj(); if(!d||d.week>=d.fixtures.length)return null;
+  for(const [h,a] of d.fixtures[d.week]){ if(h===G.myId)return d.clubs[a]; if(a===G.myId)return d.clubs[h]; } return null; }
+function captainP(){ const sq=me().squad||[], cid=G.roles?G.roles.captain:null; let p=cid==null?null:sq.find(x=>x.id===cid)||null;
+  if(!p){ const v=sq.filter(x=>x.age>=26).sort((a,b)=>ability(b)-ability(a)); p=v[0]||null; } return p; }
+function squadMorale(n){ (me().squad||[]).forEach(p=>{ p.morale=clamp((p.morale==null?70:p.morale)+n,0,100); }); }
+function presKey(){ return "pres:"+me().gid; }
+function presName(){ return "Presidente do "+me().name; }
+function bestFreeAgentForMe(){
+  const fa=(G.freeAgents||[]).slice(); if(!fa.length)return null;
+  const sq=(me().squad||[]).map(p=>ability(p)).sort((a,b)=>b-a), ref=sq.length?sq[Math.min(sq.length-1,10)]:50;
+  const good=fa.filter(p=>ability(p)>=ref-2).sort((a,b)=>ability(b)-ability(a)).slice(0,6);
+  return good.length?pick(good):null; }
+function phoneTick(){                                              // depois de cada jogo teu (não durante simulações)
+  const T=ensureMarket().tick;
+  ensurePhone().msgs.forEach(m=>{ if(m.act&&T-(m.t||0)>(m.ty==="riv"?0:2))m.act=null; });   // opções caducam (o rival: depois do jogo)
+  if(G.fired||SIM)return;
+  const c=me(), res=userLastResults(3), lm=G._lastUserMatch?(G._lastUserMatch.userSide==="H"?G._lastUserMatch.hg-G._lastUserMatch.ag:G._lastUserMatch.ag-G._lastUserMatch.hg):null;
+  // presidente do teu clube
+  if(res.length===3&&res.every(r=>r==="W")&&phoneCd("presW",5))
+    phoneMsg(presKey(),presName(),pick(["Mister, três vitórias seguidas! A direção está muito satisfeita. Continue assim. 👏","Que série, mister! Os sócios não falam de outra coisa.","Está a fazer um belo trabalho, mister. Conte com o nosso apoio."]),{gid:c.gid});
+  else if(((res.length===3&&res.every(r=>r==="L"))||(G.board&&G.board.confidence<32))&&phoneCd("presL",6))
+    phoneMsg(presKey(),presName(),pick(["Mister, temos de falar sobre os resultados. Preciso de pontos já.","Mister, os sócios estão impacientes. Isto tem de mudar rapidamente."]),{gid:c.gid,ty:"presL",act:[["Confie em mim, presidente","a"],["Os jogadores têm de dar mais","b"]]});
+  // capitão
+  const cap=captainP();
+  if(cap&&lm!=null){
+    if(((lm>=3&&Math.random()<0.5)||(lm===2&&Math.random()<0.3)||(lm===1&&Math.random()<0.12))&&phoneCd("capW",3)) phoneMsg("cap","Capitão · "+cap.name,pick(["Que exibição, mister! O balneário está em festa 🎉","Grande jogo! A malta está a acreditar em tudo. 💪","Hoje foi à nossa maneira, mister. Obrigado pela confiança."]),{ic:"🎽"});
+    else if(((lm<=-3&&Math.random()<0.55)||(lm===-2&&Math.random()<0.3))&&phoneCd("capL",3)) phoneMsg("cap","Capitão · "+cap.name,"Mister, a malta está em baixo depois deste resultado. Uma palavra sua amanhã no treino ajudava.",{ic:"🎽",ty:"capL",act:[["Conto contigo para levantar o grupo","a"],["Amanhã falamos todos","b"]]});
+  }
+  // claque, depois de ganhar um dérbi
+  const LM=G._lastUserMatch;
+  if(LM&&lm>0&&isDerby(LM.hGid,LM.aGid)&&phoneCd("claque",2))
+    phoneMsg("claque","Claque do "+c.name,pick(["Que dérbi, mister! A cidade é nossa! 💚📣","Ganhar o dérbi não tem preço. A claque está consigo até ao fim! 📣"]),{ic:"📣"});
+  // adjunto: relatório do próximo adversário (quando é mais forte)
+  const nx=nextUserOpp(), adj=(c.assistants&&c.assistants[0])||null;
+  if(nx&&adj&&squadRating(nx)>squadRating(c)+1&&Math.random()<0.35&&phoneCd("adj",3)){
+    const top=(nx.squad||[]).slice().sort((a,b)=>ability(b)-ability(a))[0];
+    phoneMsg("adj","Adjunto · "+adj,pick(["Mister, estive a ver o "+nx.name+". São fortes nas bolas paradas: cuidado com os cantos.",
+      "Mister, o "+nx.name+" pressiona muito alto. Se sairmos rápido, há espaço nas costas.",
+      top?"Mister, atenção ao "+top.name+" do "+nx.name+". É o jogador mais perigoso deles.":"Mister, o "+nx.name+" é forte. Vamos ter de estar muito concentrados."]),{ic:"📋"}); }
+  // treinador rival, antes do confronto direto
+  if(nx&&G.rival&&nx.gid===G.rival.gid&&Math.random()<0.7&&phoneCd("riv",3)){
+    const mn=(G.manager&&G.manager.name)||"mister";
+    phoneMsg("riv",G.rival.name+" · "+nx.name,pick(["Este fim de semana vamos ver quem manda, "+mn.split(" ")[0]+". Prepara-te. 😏","Ouvi dizer que andas confiante. Vemo-nos no relvado.","Os meus rapazes estão com fome. Espero que os teus tragam fato de treino. 😄"]),{gid:nx.gid,ty:"riv",act:[["Responder à letra","a"],["Ignorar","b"]]});
+  }
+  // agente com um jogador livre (com a janela aberta)
+  if(Math.random()<0.12&&phoneCd("ag",4)){
+    const fa=bestFreeAgentForMe(); if(fa){ const an=randName();
+      phoneMsg("ag:"+an,"Agente · "+an,"Boa tarde, mister. Represento o "+fa.name+" ("+(POS_NAME[fa.pos]||fa.pos)+", "+fa.age+" anos). Está livre e pode assinar já. Acho que encaixa na sua equipa.",{ic:"💼",ty:"ag",pid:fa.id,act:[["Ver jogador","a"],["Agora não","b"]]}); }
+  }
+}
+function phoneAct(id,code){                                        // resposta a uma mensagem com opções
+  const P=ensurePhone(), m=P.msgs.find(x=>x.id===id); if(!m||!m.act)return {ok:false};
+  const lab=(m.act.find(a=>a[1]===code)||[""])[0]; m.act=null; m.done=code; m.read=true;
+  const reply=(t)=>{ const r=phoneMsg(m.k,m.from,t,{gid:m.gid,ic:m.ic,silent:true}); r.read=true; };
+  P.msgs.unshift({id:(Date.now()%1e9)+ri(0,99999), k:m.k, from:"Eu", txt:lab, at:phoneNow(), read:true, me:true});
+  let out={ok:true};
+  if(m.ty==="presL"){ if(code==="a"){ G.board.confidence=clamp(G.board.confidence+3,0,100); reply("Confio. Mas quero ver isso em campo."); }
+    else { G.board.confidence=clamp(G.board.confidence+1,0,100); squadMorale(-2); reply("Então fale com eles. Quero ver atitude."); } }
+  else if(m.ty==="capL"){ if(code==="a"){ squadMorale(2); reply("Pode contar comigo, mister. 💪"); } else reply("Combinado, mister."); }
+  else if(m.ty==="riv"){ if(code==="a"){ squadMorale(2); if(G.rival)G.rival.mood=(G.rival.mood||0)+1; reply(pick(["Veremos no relvado. 😏","Gosto de quem tem resposta. Até domingo."])); addNews("🗣️ Respondeste à provocação de "+m.from.split(" · ")[0]+". O balneário gostou."); } }
+  else if(m.ty==="ag"){ if(code==="a"){ const p=(G.freeAgents||[]).find(x=>x.id===m.pid); if(p)out.go={market:true,pid:p.id}; else reply("Afinal já assinou por outro clube. Fica para a próxima!"); } else reply("Sem problema, fica com o meu contacto."); }
+  else if(m.ty==="presCand"){ if(code==="a"){ G.board.confidence=clamp(G.board.confidence+6,0,100); if(G.cand){ addNews("✉️ Retiraste a candidatura ao "+G.cand.name+"."); G.cand=null; } reply("Fico mais descansado. Vamos em frente."); }
+    else { G.board.confidence=clamp(G.board.confidence-3,0,100); reply("Ambição é bom. Lealdade também."); } }
+  save(); return out;
+}
+/* candidaturas a clubes com vaga (fase 2) */
+function vacantClubs(){ const out=[]; G.divisions.forEach((d,di)=>d.clubs.forEach(c=>{ if(c.vacant&&!isUserClub(c)&&!(G.fired&&G.unemp&&c.gid===G.unemp.from))out.push({c,di,d}); })); return out; }
+function candChance(c){
+  const all=[]; G.divisions.forEach(d=>d.clubs.forEach(x=>all.push(x))); all.sort((a,b)=>squadRating(a)-squadRating(b));
+  const n=all.length, pos=all.indexOf(c), rep=G.manager.reputation, top=Math.max(4,Math.floor(n*(0.2+rep/220)));
+  const myPos=G.fired?-1:all.indexOf(me()), lim=Math.max(top,myPos+1);   // clubes ao teu nível (ou abaixo) aceitam com facilidade
+  let p=pos<lim?0.75:0.75-(pos-lim)/n*2.2; if(G.fired)p+=0.1; return clamp(p,0.05,0.9); }
+function candLabel(p){ return p>=0.6?"boas":p>=0.3?"médias":"baixas"; }
+function candCan(gid){ const P=ensurePhone(); return !G.cand && !P.candDone.includes(gid+":"+G.season) && !offerList().some(o=>o.gid===gid); }
+function candApply(gid){
+  const c=clubByGid(gid), P=ensurePhone(); if(!c||!c.vacant)return {ok:false,msg:"Este clube já não tem vaga."};
+  if(G.cand)return {ok:false,msg:"Já tens uma candidatura à espera de resposta."};
+  if(!candCan(gid))return {ok:false,msg:"Já te candidataste a este clube esta época."};
+  P.candDone.push(gid+":"+G.season); if(P.candDone.length>30)P.candDone.shift();
+  G.cand={gid, name:c.name, left:ri(1,2), p:candChance(c), known:false};
+  addNews("✉️ Candidataste-te a treinador do "+c.name+".");
+  if(!G.fired){ if(Math.random()<0.3)candLeak(); else if(Math.random()<0.55)P.jring={gid, at:ensureMarket().tick}; }
+  save(); return {ok:true,msg:"Candidatura enviada ao "+c.name+". A resposta chega em breve."};
+}
+function candLeak(){ const C=G.cand; if(!C||C.known||G.fired)return; C.known=true;
+  G.board.confidence=clamp(G.board.confidence-12,0,100);
+  addNews("📰 A direção do "+me().name+" soube que te candidataste ao "+C.name+" e não gostou.");
+  phoneMsg(presKey(),presName(),"Mister, soube pelos jornais que se candidatou ao "+C.name+". Fiquei muito desiludido.",{gid:me().gid,ty:"presCand",act:[["Foi um erro, o meu lugar é aqui","a"],["Tenho ambição, presidente","b"]]}); }
+function candTick(){                                               // 1× por jornada (ou semana de defeso)
+  const C=G.cand; if(!C)return; C.left--; if(C.left>0)return;
+  const c=clubByGid(C.gid); G.cand=null;
+  if(!c||!c.vacant){ phoneMsg("cl:"+C.gid,"Presidente do "+C.name,"Obrigado pela candidatura, mister, mas entretanto já contratámos um treinador.",{gid:C.gid}); return; }
+  if(Math.random()<C.p){ const o=makeCallOfferFor(c,"cand"); G.call=o.id; }
+  else { phoneMsg("cl:"+c.gid,"Presidente do "+c.name,pick(["Obrigado pela candidatura, mister, mas decidimos seguir outro caminho.","Agradecemos o interesse, mas procuramos um perfil diferente. Boa sorte!"]),{gid:c.gid});
+    c.vacant.t=ensureMarket().tick-c.vacant.fill; }
+}
+function jorAnswer(ch){                                            // chamada de um jornalista sobre a candidatura
+  const P=ensurePhone(), R=P.ring; P.ring=null; if(!R)return;
+  phoneCall(R.media?("Jornalista · "+R.media):"Número desconhecido",null,ch==="miss"?"perdida":"atendida",{ic:"📰"});
+  const C=G.cand; if(!C||C.gid!==R.gid||G.fired){ save(); return; }
+  if(ch==="sim")candLeak();
+  else if(ch==="nada"){ if(Math.random()<0.4)candLeak(); }
+  else if(ch==="nao"){ P.denied=C.gid; addNews("📰 Desmentiste o interesse no "+C.name+"."); }
+  else if(ch==="miss"){ if(Math.random()<0.25)candLeak(); }
+  save(); }
 /* ---------- Fase 3: transferências ---------- */
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function transferFee(p){
@@ -2106,7 +2393,7 @@ function cupCreate(){
 function cupRoundDue(){ return (G.cup&&G.cup.schedule&&G.cup.round<G.cup.schedule.length)?G.cup.schedule[G.cup.round]:999; }
 function cupAvailable(){ return !!(G.cup&&G.cup.active&&myDivObj().week>=cupRoundDue()); }
 function cupDraw(){ const rem=G.cup.remaining.slice(), ties=[]; while(rem.length>=2){ ties.push({a:rem.shift(),b:rem.shift(),sa:null,sb:null,w:null}); } if(rem.length===1)ties.push({a:rem.shift(),b:null,sa:null,sb:null,w:null}); G.cup.ties=ties; }
-function cupUserTie(){ if(!G.cup||!G.cup.active)return null; const ms=me().gid; return G.cup.ties.find(t=>t.a===ms||t.b===ms)||null; }
+function cupUserTie(){ if(!G.cup||!G.cup.active||G.fired)return null; const ms=me().gid; return G.cup.ties.find(t=>t.a===ms||t.b===ms)||null; }
 /* desempate por penáltis: 5 para cada equipa (termina quando uma não pode empatar), depois séries de 1 */
 function penaltyShootout(saStr,sbStr){
   const pA=clamp(0.72+((saStr||60)-(sbStr||60))/500,0.55,0.9), pB=clamp(0.72+((sbStr||60)-(saStr||60))/500,0.55,0.9);
@@ -2125,7 +2412,7 @@ function penaltyShootout(saStr,sbStr){
 }
 function cupResolveTie(t){
   if(!t.b){ t.w=t.a; return; }
-  const ms=me().gid, involvesUser=(t.a===ms||t.b===ms);
+  const ms=G.fired?"__semclube__":me().gid, involvesUser=(t.a===ms||t.b===ms);
   const ca=clubByGid(t.a), cb=clubByGid(t.b);
   const aLine=(involvesUser&&t.a===ms)?availableLineup(ca,G.lineup,G.formation):aiPickLineup(ca,"4-4-2");
   const bLine=(involvesUser&&t.b===ms)?availableLineup(cb,G.lineup,G.formation):aiPickLineup(cb,"4-4-2");
@@ -2140,7 +2427,7 @@ function cupResolveTie(t){
 }
 function cupAdvanceRound(preUser){
   if(!G.cup||!G.cup.active)return null;
-  const ms=me().gid;
+  const ms=G.fired?"__semclube__":me().gid;
   const userTie=G.cup.ties.find(t=>t.a===ms||t.b===ms)||null;
   G.cup.ties.forEach(t=>{ if(t===userTie&&preUser){ t.sa=preUser.sa;t.sb=preUser.sb;t.w=preUser.w;t.pens=!!preUser.pens;t.et=!!preUser.et; } else cupResolveTie(t); });
   if(userTie && userTie.b){ const ug=(userTie.a===ms)?userTie.sa:userTie.sb, ua=(userTie.a===ms)?userTie.sb:userTie.sa; recordManagerMatch(ug,ua); }
@@ -2155,7 +2442,7 @@ function cupAdvanceRound(preUser){
   G.cup.history.push({name:cupRoundName(), ties:G.cup.ties.map(t=>({a:t.a,b:t.b,sa:t.sa,sb:t.sb,w:t.w,pens:!!t.pens}))});
   const winners=G.cup.ties.map(t=>t.w);
   G.cup.remaining=winners; G.cup.round++;
-  if(winners.length===1){ G.cup.active=false; G.cup.winner=winners[0]; const wc=clubByGid(winners[0]); addNews("🏆 Taça: "+(wc?wc.name:winners[0])+" é o vencedor!"); if(winners[0]===me().gid){ G.manager.trophies.push({type:"cup",name:"Vencedor da Taça",season:G.season}); me().budget=Math.round((me().budget+1.2)*100)/100; addNews("🏆 Prémio de vencedor da Taça: +€1.2M."); unlockAch("taca"); queueCelebrate("cup","TAÇA CONQUISTADA!","Vencedor da Taça"); } }
+  if(winners.length===1){ G.cup.active=false; G.cup.winner=winners[0]; const wc=clubByGid(winners[0]); addNews("🏆 Taça: "+(wc?wc.name:winners[0])+" é o vencedor!"); if(!G.fired&&winners[0]===me().gid){ G.manager.trophies.push({type:"cup",name:"Vencedor da Taça",season:G.season}); me().budget=Math.round((me().budget+1.2)*100)/100; addNews("🏆 Prémio de vencedor da Taça: +€1.2M."); unlockAch("taca"); queueCelebrate("cup","TAÇA CONQUISTADA!","Vencedor da Taça"); } }
   else cupDraw();
   save();
   return userTie;
@@ -2266,8 +2553,8 @@ function ensureCoaches(){                                          // nomes de t
   const OV=(typeof CFG!=="undefined"&&CFG&&CFG.treinadores)?CFG.treinadores:null;   // override do data.js (por NOME EXATO do clube)
   (G.divisions||[]).forEach(d=>(d.clubs||[]).forEach(c=>{
     const ov=OV?OV[c.name]:null;
-    if(c.id===G.myId){ if(G.manager&&G.manager.name)c.coach=G.manager.name; else if(!c.coach)c.coach=randName(); }
-    else if(ov){ const nm=(typeof ov==="string")?ov:ov.n; if(nm)c.coach=nm;
+    if(!G.fired&&G.divisions[G.myDiv]===d&&c.id===G.myId){ if(G.manager&&G.manager.name)c.coach=G.manager.name; else if(!c.coach)c.coach=randName(); }
+    else if(ov&&!c.coachOut){ const nm=(typeof ov==="string")?ov:ov.n; if(nm)c.coach=nm;
       if(ov.adjuntos&&ov.adjuntos.length)c.assistants=ov.adjuntos.slice(0,2); }
     else if(!c.coach)c.coach=randName();
     if(!c.assistants||!c.assistants.length)c.assistants=[randName(), randName()];
@@ -2477,7 +2764,9 @@ if(typeof module!=="undefined"&&module.exports){
     rnd,ri,pick,clamp,money,roleRating,ability,effAt,fam,makePlayer,makeSquad,clubFromDef,
     buildFixtures,autoPickLineup,availableLineup,aiPickLineup,aiEnergyTick,teamStrength,simulate,applyResult,pickGoal,pickFoul,
     simRound,playWeek,endSeason,newSeason,sortedTable,newGame,buyPlayer,sellPlayer,
-    setObjectives,squadRating,evaluateBoard,fireManager,makeJobOffers,takeNewJob,boardAfterUserMatch,
+    setObjectives,squadRating,evaluateBoard,fireManager,makeJobOffers,takeNewJob,takeClub,boardAfterUserMatch,
+    UNEMP_MAX,ensureMarket,coachLeaves,coachHire,coachMarketTick,ensureUnemp,unempOpen,unempRing,unempAdvance,unempCallChance,callAnswer,unempMid,roundsLeftMy,divIdxOfGid,offerList,
+    ensurePhone,phoneMsg,phoneCall,phoneUnread,phoneReadThread,phoneSeenCalls,phoneTick,phoneAct,vacantClubs,candChance,candLabel,candCan,candApply,candLeak,candTick,jorAnswer,
     buyAsk,makeBid,completeBuy,
     offRateFrom,createLive,liveStep,liveSub,liveSetTactic,aiMaybeSub,liveBench,liveResult,liveApplyEnergy,liveMaxSubs,liveReg,liveHalftime,liveDispMin,
     transferFee,transferWindow,transferWindowOpen,transferTick,transferWindowState,transferDayTick,makeOneOffer,aiTransfer,makePlayerOffers,acceptOffer,rejectOffer,
