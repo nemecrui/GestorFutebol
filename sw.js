@@ -1,9 +1,9 @@
 /* Service worker — Gestor de Futebol
    Network-first (fica sempre atualizado quando há net) com fallback à cache (funciona offline). */
-const CACHE = "gestor-v29";
+const CACHE = "gestor-v30";
 const CORE = [
   "./", "./index.html", "./engine.js", "./ui.js", "./data.js", "./plantel.js",
-  "./leagues.js", "./relato.js", "./relato_anim.js", "./avatar.js", "./chars.js", "./momentos.js", "./media.js", "./feedback.js", "./minipitch.js", "./newspaper.js", "./player_card.js", "./matchcards.js",
+  "./leagues.js", "./relato.js", "./relato_anim.js", "./avatar.js", "./chars.js", "./momentos.js", "./media.js", "./feedback.js", "./minipitch.js", "./newspaper.js", "./player_card.js", "./matchcards.js", "./cloud.js",
   "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png",
   "./apple-touch-icon.png", "./favicon-32.png"
@@ -17,6 +17,7 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
+  if (new URL(req.url).origin !== self.location.origin) return;   // outros sites (nuvem, estatísticas) não passam pela cache
   e.respondWith(
     fetch(req).then(res => {
       const copy = res.clone();

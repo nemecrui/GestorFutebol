@@ -704,7 +704,7 @@ function viewHome(){
     <button class="btn sec small" id="btnAnim" style="width:100%;margin-bottom:8px">✨ Animações: ${ANIM?"ligadas":"desligadas"}</button>
     <button class="btn sec small" id="btnRef" style="width:100%;margin-bottom:8px">🧑‍⚖️ Arbitragem: ${refModeLabel()}</button>
     <button class="btn sec small" id="btnNews" style="width:100%;margin-bottom:8px">🔔 Novidades${hasNewsNew()?' <span style="color:var(--red);font-weight:900">•</span>':''}</button>
-    <button class="btn sec small" id="btnSaves" style="width:100%;margin-bottom:8px">💾 Gravações · exportar / importar / trocar</button>
+    <button class="btn sec small" id="btnSaves" style="width:100%;margin-bottom:8px">💾 Gravações · nuvem / exportar / importar</button>
     <button class="btn sec small" id="btnFeedback" style="width:100%;margin-bottom:8px">💬 Reportar bug / Sugestão</button>
     <button class="btn sec small" id="btnSupport" style="width:100%;margin-bottom:8px;border-color:rgba(255,207,51,.45)">☕ Apoiar o jogo · paga-me um café</button>
     <button class="btn warn small" id="btnReset" style="width:100%">↺ Novo jogo (apaga este slot)</button></div>`;
@@ -1877,8 +1877,81 @@ function boot(){
   applyAnimClass();                          // respeita a preferência de animações / reduzir movimento
   requestPersist();                          // pede ao browser para não despejar a gravação
   load().then(ok=>{ if(ok&&G){if(typeof ensureCareer==="function")ensureCareer();if(typeof ensureRoles==="function")ensureRoles();if(typeof ensureDays==="function")ensureDays();if(typeof ensureTraits==="function")ensureTraits();if(typeof ensureInstr==="function")ensureInstr();if(typeof ensureAch==="function")ensureAch();if(typeof ensureCoach==="function")ensureCoach();if(typeof ensureSupport==="function")ensureSupport();if(typeof ensureCoaches==="function")ensureCoaches();if(typeof ensurePitch==="function")ensurePitch();if(G.press&&!G.press.qs)G.press=null;TAB="home";render(); if(hasNewsNew())setTimeout(()=>{ if(G)openNews(); },700);}
-    else{ markNewsSeen(); splashScreen(); } });
+    else{ markNewsSeen(); splashScreen(); }
+    if(!_cloudBootDone){ _cloudBootDone=true; setTimeout(cloudAfterBoot,400); } });
 }
+/* ---------- nuvem (cloud.js): depois de abrir, traz a versão mais recente ou pergunta qual fica ---------- */
+let _cloudBootDone=false;
+async function cloudAfterBoot(){
+  if(typeof cloudLogged!=="function"||!cloudSupported()||!cloudLogged()||!navigator.onLine)return;
+  try{ const cur=curSlot(), rep={}; const ask=await cloudReconcile([cur],rep);
+    const x=(rep.list||[])[0];
+    if(x&&x.downloaded){ toast("☁️ Carregada a versão mais recente da nuvem"); boot(); return; }
+    if(ask.length)cloudChoose(ask[0]);
+  }catch(e){} }
+function cloudChoose(x,onDone){
+  const mo=document.createElement("div");mo.className="modal";
+  mo.innerHTML=`<div class="box"><div style="font-weight:800;font-size:16px;margin-bottom:6px">☁️ Duas versões do slot ${x.slot}</div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:10px">Jogaste neste dispositivo e noutro desde a última sincronização. Escolhe qual queres manter — a outra é substituída.</div>
+    <div class="card" style="padding:10px;margin-bottom:8px"><div style="font-weight:700">📱 Neste dispositivo</div><div class="muted" style="font-size:12px;margin-top:4px">${_clDesc(x.local)}</div></div>
+    <div class="card" style="padding:10px;margin-bottom:10px"><div style="font-weight:700">☁️ Na nuvem</div><div class="muted" style="font-size:12px;margin-top:4px">${_clDesc(x.cloud)}</div></div>
+    <button class="btn" id="ccCloud" style="margin-bottom:8px">☁️ Usar a da nuvem</button>
+    <button class="btn sec small" id="ccLocal" style="width:100%">📱 Manter a deste dispositivo</button></div>`;
+  document.body.appendChild(mo);
+  const done=()=>{ mo.remove(); if(onDone)onDone(); };
+  mo.querySelector("#ccCloud").onclick=async()=>{ try{ await cloudDownloadSlot(x.slot); toast("☁️ Versão da nuvem carregada"); mo.remove(); if(x.slot===curSlot())boot(); else if(onDone)onDone(); }catch(e){ toast(cloudErrMsg(e)); } };
+  mo.querySelector("#ccLocal").onclick=async()=>{ try{ await cloudUploadSlot(x.slot,x.local); toast("☁️ Nuvem atualizada com esta versão"); done(); }catch(e){ toast(cloudErrMsg(e)); } };
+}
+function onCloudConflict(slot){ toast("☁️ Há uma versão mais recente deste jogo na nuvem. Abre Gravações para escolher qual fica."); }
+function onCloudLoggedOut(){ toast("☁️ A sessão da nuvem terminou. Entra outra vez em Gravações."); }
+function openCloudLogin(onDone){
+  const mo=document.createElement("div");mo.className="modal";
+  const inp="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;margin-bottom:8px";
+  mo.innerHTML=`<div class="box"><button class="close" id="clClose">✕</button>
+    <div style="font-weight:800;font-size:16px;margin-bottom:6px">☁️ Guardar na nuvem</div>
+    <div id="clStep1"><div class="muted" style="font-size:12.5px;margin-bottom:10px">Entra com o teu email para teres as gravações na nuvem e continuares a carreira noutro telemóvel ou no computador. Não precisas de palavra-passe: mandamos-te um código.</div>
+      <input id="clEmail" type="email" autocomplete="email" placeholder="o.teu@email.pt" style="${inp}">
+      <button class="btn" id="clSend">Enviar código</button></div>
+    <div id="clStep2" style="display:none"><div class="muted" style="font-size:12.5px;margin-bottom:10px">Enviámos um código de 6 dígitos para <b id="clTo"></b>. Vê também no spam.</div>
+      <input id="clCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="${inp};letter-spacing:6px;text-align:center;font-size:22px">
+      <button class="btn" id="clGo">Entrar</button>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec small" id="clBack" style="flex:1">Outro email</button><button class="btn sec small" id="clResend" style="flex:1">Reenviar código</button></div></div>
+    <div id="clMsg" class="muted" style="font-size:12.5px;margin-top:8px;min-height:16px"></div>
+    <div class="muted" style="font-size:11px;margin-top:6px">Guardamos só o teu email e as tuas gravações. <a href="privacidade.html" target="_blank" style="color:var(--accent)">Privacidade</a></div></div>`;
+  document.body.appendChild(mo);
+  const $m=q=>mo.querySelector(q), msg=t=>{ $m("#clMsg").textContent=t||""; };
+  let email="";
+  const close=()=>mo.remove();
+  $m("#clClose").onclick=close; mo.onclick=e=>{ if(e.target===mo)close(); };
+  const send=async()=>{ email=$m("#clEmail").value.trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg("Escreve um email válido."); return; }
+    $m("#clSend").disabled=true; $m("#clResend").disabled=true; msg("A enviar…");
+    try{ await cloudSendCode(email); $m("#clStep1").style.display="none"; $m("#clStep2").style.display="block"; $m("#clTo").textContent=email; msg(""); setTimeout(()=>$m("#clCode").focus(),50); }
+    catch(e){ msg(cloudErrMsg(e)); }
+    finally{ $m("#clSend").disabled=false; $m("#clResend").disabled=false; } };
+  $m("#clSend").onclick=send; $m("#clEmail").onkeydown=e=>{ if(e.key==="Enter")send(); };
+  $m("#clResend").onclick=send; $m("#clBack").onclick=()=>{ $m("#clStep2").style.display="none"; $m("#clStep1").style.display="block"; msg(""); };
+  const go=async()=>{ const code=$m("#clCode").value.replace(/\D/g,""); if(code.length<6){ msg("O código tem 6 dígitos."); return; }
+    $m("#clGo").disabled=true; msg("A entrar…");
+    try{ await cloudVerify(email,code); msg("A sincronizar as gravações…");
+      const rep={}; const ask=await cloudReconcile([1,2,3],rep);
+      track("nuvem/login","Nuvem · login"); close(); toast("☁️ Ligado à nuvem como "+email);
+      const cur=(rep.list||[]).find(x=>x.slot===curSlot());
+      const next=()=>{ if(ask.length){ cloudChoose(ask.shift(),next); } else { if(cur&&cur.downloaded)boot(); if(onDone)onDone(); } };
+      next(); }
+    catch(e){ msg(cloudErrMsg(e)); $m("#clGo").disabled=false; } };
+  $m("#clGo").onclick=go; $m("#clCode").onkeydown=e=>{ if(e.key==="Enter")go(); };
+  setTimeout(()=>$m("#clEmail").focus(),50);
+}
+function cloudBoxHtml(){
+  if(typeof cloudLogged!=="function")return "";
+  if(!cloudSupported())return `<div class="card" style="padding:10px;margin-bottom:10px"><div style="font-weight:700">☁️ Nuvem</div><div class="muted" style="font-size:12px;margin-top:4px">Para guardar na nuvem precisas de um browser mais recente.</div></div>`;
+  if(!cloudLogged())return `<div class="card" style="padding:10px;margin-bottom:10px;border-color:rgba(255,207,51,.45)"><div style="font-weight:700">☁️ Guardar na nuvem</div>
+    <div class="muted" style="font-size:12px;margin:4px 0 8px">Entra com o teu email para continuares a carreira noutro telemóvel ou no computador.</div>
+    <button class="btn small" id="cbLogin" style="width:100%">☁️ Entrar com email</button></div>`;
+  const ts=+(_clLS("gf_cloud_sync")||0);
+  return `<div class="card" style="padding:10px;margin-bottom:10px;border-color:rgba(34,197,94,.45)"><div style="font-weight:700">☁️ Nuvem ligada</div>
+    <div class="muted" style="font-size:12px;margin:4px 0 8px">${cloudEmail()}${ts?" · sincronizado "+new Date(ts).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):""}<br>As gravações vão para a nuvem no fim de cada jornada.</div>
+    <div class="row" style="gap:6px"><button class="btn sec small" id="cbSync" style="flex:1">🔄 Sincronizar agora</button><button class="btn sec small" id="cbOut">Sair</button></div></div>`; }
 let _saveErrShown=0;
 function onSaveError(e){ if(Date.now()-_saveErrShown<60000)return; _saveErrShown=Date.now(); try{ toast("⚠️ Não foi possível gravar o jogo neste dispositivo. Exporta uma cópia em Gravações."); }catch(x){} }
 function downloadText(filename,text){ try{ const blob=new Blob([text],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},600); }catch(e){ toast("Descarregar não disponível — usa o copiar código."); } }
@@ -1918,7 +1991,8 @@ function openSaves(){
   const mo=document.createElement("div");mo.className="modal";
   mo.innerHTML=`<div class="box"><button class="close" id="svClose">✕</button>
     <div style="font-weight:800;font-size:16px;margin-bottom:4px">Gravações</div>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">3 espaços de jogo neste dispositivo. Exporta para teres cópia de segurança ou mudares de telemóvel.</div>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">3 espaços de jogo neste dispositivo. Com a nuvem ligada, ficam guardados também na tua conta.</div>
+    <div id="cloudBox"></div>
     <div id="slotList"></div>
     <div class="row" style="gap:8px;margin-top:4px">
       <button class="btn sec small" id="svExport" style="flex:1">⬇️ Exportar</button>
@@ -1927,13 +2001,24 @@ function openSaves(){
   const close=()=>mo.remove();
   mo.querySelector("#svClose").onclick=close;
   mo.onclick=e=>{if(e.target===mo)close();};
+  let cloudState={};
+  function renderCloud(){ const b=mo.querySelector("#cloudBox"); if(!b)return; b.innerHTML=cloudBoxHtml();
+    const li=b.querySelector("#cbLogin"); if(li)li.onclick=()=>openCloudLogin(()=>{ if(mo.isConnected){ renderCloud(); refreshCloud(); } });
+    const out=b.querySelector("#cbOut"); if(out)out.onclick=async()=>{ if(!confirm("Sair da nuvem neste dispositivo? As gravações continuam aqui e na nuvem."))return; await cloudLogout(); cloudState={}; renderCloud(); renderSlots(); };
+    const sy=b.querySelector("#cbSync"); if(sy)sy.onclick=async()=>{ sy.disabled=true; sy.textContent="A sincronizar…";
+      try{ const rep={}; const ask=await cloudReconcile([1,2,3],rep); const cur=(rep.list||[]).find(x=>x.slot===curSlot());
+        const next=()=>{ if(ask.length)cloudChoose(ask.shift(),next); else { toast("☁️ Sincronizado"); if(cur&&cur.downloaded){ mo.remove(); boot(); } else { renderCloud(); refreshCloud(); } } };
+        next(); }catch(e){ toast(cloudErrMsg(e)); sy.disabled=false; sy.textContent="🔄 Sincronizar agora"; } }; }
+  async function refreshCloud(){ if(typeof cloudLogged!=="function"||!cloudSupported()||!cloudLogged())return;
+    try{ const r=await cloudCompare([1,2,3]); cloudState={}; r.forEach(x=>cloudState[x.slot]=x); if(mo.isConnected)renderSlots(); }catch(e){} }
+  const cloudLine=n=>{ const x=cloudState[n]; if(!x)return ""; const t={"igual":"☁️ igual à nuvem","so-local":"☁️ ainda não está na nuvem","so-nuvem":"☁️ na nuvem: "+_clDesc(x.cloud),"local-mais-recente":"☁️ por enviar para a nuvem","nuvem-mais-recente":"☁️ há uma versão mais recente na nuvem","conflito":"☁️ versões diferentes aqui e na nuvem — carrega em Sincronizar"}[x.state]; return t?`<div style="font-size:11.5px;color:${x.state==="conflito"?"var(--red)":"var(--muted)"};margin:-4px 0 8px">${t}</div>`:""; };
   function renderSlots(){
     const cur=curSlot(); let rows="";
     for(let n=1;n<=3;n++){ const info=slotInfo(n), active=n===cur;
       const desc=info.exists?(info.broken?"(gravação inválida)":(info.name+" · "+info.club+" · época "+info.season+(info.fired?" · despedido":""))):"vazio";
       rows+=`<div class="card" style="padding:10px;margin-bottom:8px;${active?'border-color:var(--accent)':''}">
         <div style="font-weight:700">Slot ${n}${active?' · <span style="color:var(--accent)">atual</span>':''}</div>
-        <div class="muted" style="font-size:12px;margin:4px 0 8px">${desc}</div>
+        <div class="muted" style="font-size:12px;margin:4px 0 8px">${desc}</div>${cloudLine(n)}
         <div class="row" style="gap:6px">
           <button class="btn sec small" data-open="${n}" style="flex:1">${info.exists&&!info.broken?'Abrir':'Nova carreira'}</button>
           ${info.exists?`<button class="btn warn small" data-del="${n}">Apagar</button>`:''}</div></div>`;
@@ -1942,8 +2027,11 @@ function openSaves(){
     mo.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{const n=+b.dataset.open, info=slotInfo(n);
       if(info.exists&&!info.broken){ loadSlot(n).then(ok=>{ if(ok){ close(); TAB="home"; render(); } else toast("Não foi possível abrir esta gravação."); }); }
       else { setSlot(n); close(); document.getElementById("splash")?.remove(); splashScreen(); } });
-    mo.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const n=+b.dataset.del; if(confirm("Apagar a gravação do slot "+n+"?")){ const wasCur=(n===curSlot()); const pr=wipeSlot(n); if(wasCur){ close(); Promise.resolve(pr).then(boot); } else renderSlots(); }});
+    mo.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const n=+b.dataset.del; if(confirm("Apagar a gravação do slot "+n+"?")){ const wasCur=(n===curSlot()); const pr=wipeSlot(n);
+      if(typeof cloudLogged==="function"&&cloudLogged()&&confirm("Apagar também a cópia deste slot na nuvem?"))cloudDeleteSlot(n).catch(()=>{});
+      if(wasCur){ close(); Promise.resolve(pr).then(boot); } else { delete cloudState[n]; renderSlots(); } }});
   }
+  renderCloud(); refreshCloud();
   mo.querySelector("#svExport").onclick=()=>openExport();
   mo.querySelector("#svImport").onclick=()=>openImport(()=>{ close(); TAB="home"; render(); });
   renderSlots();
