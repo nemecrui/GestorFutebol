@@ -1951,7 +1951,8 @@ function cloudBoxHtml(){
   const ts=+(_clLS("gf_cloud_sync")||0);
   return `<div class="card" style="padding:10px;margin-bottom:10px;border-color:rgba(34,197,94,.45)"><div style="font-weight:700">☁️ Nuvem ligada</div>
     <div class="muted" style="font-size:12px;margin:4px 0 8px">${cloudEmail()}${ts?" · sincronizado "+new Date(ts).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):""}<br>As gravações vão para a nuvem no fim de cada jornada.</div>
-    <div class="row" style="gap:6px"><button class="btn sec small" id="cbSync" style="flex:1">🔄 Sincronizar agora</button><button class="btn sec small" id="cbOut">Sair</button></div></div>`; }
+    <div class="row" style="gap:6px"><button class="btn sec small" id="cbSync" style="flex:1">🔄 Sincronizar agora</button><button class="btn sec small" id="cbOut">Sair</button></div>
+    <div class="muted" style="font-size:11.5px;margin-top:8px;opacity:.85">☕ Gostas de ter a carreira sempre contigo? <a href="#" id="cbSup" style="color:var(--accent);font-weight:700">Ajuda a manter o jogo grátis</a></div></div>`; }
 let _saveErrShown=0;
 function onSaveError(e){ if(Date.now()-_saveErrShown<60000)return; _saveErrShown=Date.now(); try{ toast("⚠️ Não foi possível gravar o jogo neste dispositivo. Exporta uma cópia em Gravações."); }catch(x){} }
 function downloadText(filename,text){ try{ const blob=new Blob([text],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},600); }catch(e){ toast("Descarregar não disponível — usa o copiar código."); } }
@@ -2004,6 +2005,7 @@ function openSaves(){
   let cloudState={};
   function renderCloud(){ const b=mo.querySelector("#cloudBox"); if(!b)return; b.innerHTML=cloudBoxHtml();
     const li=b.querySelector("#cbLogin"); if(li)li.onclick=()=>openCloudLogin(()=>{ if(mo.isConnected){ renderCloud(); refreshCloud(); } });
+    const sp=b.querySelector("#cbSup"); if(sp)sp.onclick=e=>{ e.preventDefault(); openSupport("nuvem"); };
     const out=b.querySelector("#cbOut"); if(out)out.onclick=async()=>{ if(!confirm("Sair da nuvem neste dispositivo? As gravações continuam aqui e na nuvem."))return; await cloudLogout(); cloudState={}; renderCloud(); renderSlots(); };
     const sy=b.querySelector("#cbSync"); if(sy)sy.onclick=async()=>{ sy.disabled=true; sy.textContent="A sincronizar…";
       try{ const rep={}; const ask=await cloudReconcile([1,2,3],rep); const cur=(rep.list||[]).find(x=>x.slot===curSlot());

@@ -38,6 +38,8 @@ const GAME_DATA = {
      Acrescenta uma linha no topo sempre que atualizares. A mais recente fica em cima.
      Formato: { data:"AAAA-MM-DD", texto:"O que mudou" } */
   novidades: [
+    { data:"2026-12-19", texto:"☁️ Gravações na nuvem! Em Gravações → «Guardar na nuvem» entras só com o teu email (recebes um código, sem palavra-passe) e a tua carreira fica guardada na tua conta. Joga no telemóvel e continua no computador ou noutro telemóvel: o jogo sincroniza no fim de cada jornada e, se jogares nos dois lados, pergunta qual versão fica. É opcional: quem não quiser continua a jogar como sempre." },
+    { data:"2026-12-19", texto:"💾 Gravações mais leves e seguras: agora ocupam cerca de 10 vezes menos espaço, o «Resto da época» ficou mais rápido e, se alguma vez não for possível gravar, o jogo avisa." },
     { data:"2026-12-19", texto:"☕ Já podes apoiar o jogo! O Gestor de Futebol continua grátis e sem anúncios. Se quiseres ajudar a mantê-lo, há um botão «Apoiar o jogo» no menu (Buy Me a Coffee). Obrigado a todos os que jogam! 💚" },
     { data:"2026-10-03", texto:"🎉 Tifos e festejos! Nos jogos grandes (dérbis, taça) a bancada faz uma coreografia em mosaico com as cores do clube. E cada golo traz uma comemoração diferente dos jogadores no mini-campo — corrida ao canto, deslize ou abraço de equipa." },
     { data:"2026-10-03", texto:"📣 O público reage! No mini-campo, a bancada ilumina-se e salta nas cores do clube quando marcas golo, e dá um «oooh» nos lances perigosos e penáltis falhados. Mais vida ao estádio." },
