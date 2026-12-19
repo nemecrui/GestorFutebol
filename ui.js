@@ -111,6 +111,23 @@ const NEWS_LIST=(typeof GAME_DATA!=="undefined"&&GAME_DATA&&GAME_DATA.novidades)
 function newsSig(){ return NEWS_LIST.length+"|"+(NEWS_LIST[0]?NEWS_LIST[0].data:""); }
 function hasNewsNew(){ if(!NEWS_LIST.length)return false; try{ return localStorage.getItem("gf_news")!==newsSig(); }catch(e){ return false; } }
 function markNewsSeen(){ try{ localStorage.setItem("gf_news",newsSig()); }catch(e){} }
+/* ---------- apoiar o jogo (Buy Me a Coffee) ---------- */
+const SUPPORT_URL=(typeof GAME_DATA!=="undefined"&&GAME_DATA&&GAME_DATA.apoio&&GAME_DATA.apoio.url)||"https://buymeacoffee.com/nemecrui";
+function openSupport(where){ try{ if(typeof track==="function")track("apoio/"+(where||"menu"),"Apoiar o jogo · "+(where||"menu")); }catch(e){}
+  try{ localStorage.setItem("gf_apoio_clique",String(Date.now())); }catch(e){}
+  const w=window.open(SUPPORT_URL,"_blank","noopener"); if(!w)location.href=SUPPORT_URL; }
+function supportAskKey(){ return "gf_apoio_visto"; }
+function supportAskVisible(){   // fim de época: no máximo 1x por época (por gravação), só a quem já jogou umas jornadas; quem já apoiou fica 4 meses sem convite
+  try{ if(typeof G==="undefined"||!G||!G.seasonDone)return false;
+    const s=G.manager&&G.manager.stats; if(!s||(s.P||0)<10)return false;
+    const clk=+localStorage.getItem("gf_apoio_clique")||0; if(clk&&Date.now()-clk<120*864e5)return false;
+    return localStorage.getItem(supportAskKey())!==curSlot()+":"+G.season;
+  }catch(e){ return false; } }
+function supportAskHide(){ try{ localStorage.setItem(supportAskKey(),curSlot()+":"+G.season); }catch(e){} }
+function supportCardHtml(){ return `<div id="supCard" style="margin:2px 0 10px;padding:12px;border-radius:12px;background:rgba(255,207,51,.08);border:1px solid rgba(255,207,51,.35);text-align:left">
+    <div style="font-weight:800;font-size:14px;margin-bottom:4px">☕ Gostaste da época?</div>
+    <div class="muted" style="font-size:12.5px;line-height:1.45;margin-bottom:10px">O Gestor de Futebol é grátis, sem anúncios, e feito por uma só pessoa nas horas vagas. Se quiseres ajudar a mantê-lo vivo, podes pagar-me um café.</div>
+    <div style="display:flex;gap:8px"><button class="btn small" id="supYes" style="flex:1;background:var(--accent);color:#1a1300;border-color:var(--accent)">☕ Apoiar o jogo</button><button class="btn sec small" id="supNo" style="flex:1">Agora não</button></div></div>`; }
 function openNews(){
   markNewsSeen();
   const fmt=d=>{const p=String(d||"").split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:(d||"");};
@@ -120,10 +137,12 @@ function openNews(){
     <div style="font-weight:800;font-size:16px;margin-bottom:4px">🔔 Novidades</div>
     <div class="muted" style="font-size:12px;margin-bottom:8px">O que mudou no jogo recentemente.</div>
     ${rows}
-    <button class="btn" id="nwOk" style="margin-top:12px">Fechar</button></div>`;
+    <div class="muted" style="font-size:12.5px;margin-top:12px;text-align:center">☕ Gostas do jogo? <a href="#" id="nwSup" style="color:var(--accent);font-weight:800">Paga-me um café</a> e ajuda a mantê-lo grátis.</div>
+    <button class="btn" id="nwOk" style="margin-top:10px">Fechar</button></div>`;
   document.body.appendChild(mo);
   const close=()=>mo.remove();
   mo.querySelector("#nwClose").onclick=close; mo.querySelector("#nwOk").onclick=close;
+  mo.querySelector("#nwSup").onclick=e=>{ e.preventDefault(); openSupport("novidades"); };
   mo.onclick=e=>{if(e.target===mo)close();};
 }
 /* ---------- Tutorial rápido (primeiro arranque) ---------- */
@@ -584,6 +603,7 @@ function viewHome(){
       <button class="btn sec small" id="btnRecords" style="width:100%;margin-bottom:8px">🏅 Recordes & Prémios</button>
       ${rank===1?'<button class="btn sec small" data-sharetrophy="champ" style="width:100%;margin-bottom:8px">📸 Partilhar o título</button>':(d.upSlots&&rank<=d.upSlots?'<button class="btn sec small" data-sharetrophy="promo" style="width:100%;margin-bottom:8px">📸 Partilhar a subida</button>':'')}
       ${(function(){ const sc=G.superCup; if(sc&&!sc.pending&&sc.winner&&!sc.userIn){ const wc=clubByGid(sc.winner); return `<div class="muted" style="font-size:12px;margin-bottom:2px">🏆 Supertaça: <b>${wc?wc.name:sc.winner}</b> venceu.</div>`; } return ""; })()}
+      ${supportAskVisible()?supportCardHtml():""}
       ${(G.finalissima&&G.finalissima.pending&&G.finalissima.userIn)||(G.superCup&&G.superCup.pending&&G.superCup.userIn)?"":`<button class="btn" id="btnNewSeason">▶ Começar época ${G.season+1}</button>`}</div>`;
     if(G.finalissima&&G.finalissima.pending&&G.finalissima.userIn){ h+=finalissimaCardHtml(); }
     else if(G.superCup&&G.superCup.pending&&G.superCup.userIn){ h+=superCupCardHtml(); }
@@ -686,6 +706,7 @@ function viewHome(){
     <button class="btn sec small" id="btnNews" style="width:100%;margin-bottom:8px">🔔 Novidades${hasNewsNew()?' <span style="color:var(--red);font-weight:900">•</span>':''}</button>
     <button class="btn sec small" id="btnSaves" style="width:100%;margin-bottom:8px">💾 Gravações · exportar / importar / trocar</button>
     <button class="btn sec small" id="btnFeedback" style="width:100%;margin-bottom:8px">💬 Reportar bug / Sugestão</button>
+    <button class="btn sec small" id="btnSupport" style="width:100%;margin-bottom:8px;border-color:rgba(255,207,51,.45)">☕ Apoiar o jogo · paga-me um café</button>
     <button class="btn warn small" id="btnReset" style="width:100%">↺ Novo jogo (apaga este slot)</button></div>`;
   return h;
 }
@@ -1761,6 +1782,9 @@ function bindView(){
   const bnw=$("#btnNews");if(bnw)bnw.onclick=()=>{openNews();render();};
   const bsv=$("#btnSaves");if(bsv)bsv.onclick=()=>openSaves();
   const bfb=$("#btnFeedback");if(bfb&&typeof openFeedback==="function")bfb.onclick=()=>openFeedback();
+  const bsp=$("#btnSupport");if(bsp)bsp.onclick=()=>openSupport("menu");
+  const sy=$("#supYes");if(sy)sy.onclick=()=>{ supportAskHide(); openSupport("fim-epoca"); toast("Obrigado! 💚"); render(); };
+  const sn=$("#supNo");if(sn)sn.onclick=()=>{ supportAskHide(); const c=$("#supCard"); if(c)c.remove(); };
   const br=$("#btnReset");if(br)br.onclick=()=>{if(confirm("Apagar o jogo atual e começar de novo?")){wipe();boot();}};
   document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{takeNewJob(+b.dataset.job);TAB="home";render();});
   const bjr=$("#btnJobRestart");if(bjr)bjr.onclick=()=>{if(confirm("Recomeçar carreira do zero?")){wipe();boot();}};
