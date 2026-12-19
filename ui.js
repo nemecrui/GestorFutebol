@@ -1785,9 +1785,9 @@ function bindView(){
   const bsp=$("#btnSupport");if(bsp)bsp.onclick=()=>openSupport("menu");
   const sy=$("#supYes");if(sy)sy.onclick=()=>{ supportAskHide(); openSupport("fim-epoca"); toast("Obrigado! 💚"); render(); };
   const sn=$("#supNo");if(sn)sn.onclick=()=>{ supportAskHide(); const c=$("#supCard"); if(c)c.remove(); };
-  const br=$("#btnReset");if(br)br.onclick=()=>{if(confirm("Apagar o jogo atual e começar de novo?")){wipe();boot();}};
+  const br=$("#btnReset");if(br)br.onclick=()=>{if(confirm("Apagar o jogo atual e começar de novo?")){Promise.resolve(wipe()).then(boot);}};
   document.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>{takeNewJob(+b.dataset.job);TAB="home";render();});
-  const bjr=$("#btnJobRestart");if(bjr)bjr.onclick=()=>{if(confirm("Recomeçar carreira do zero?")){wipe();boot();}};
+  const bjr=$("#btnJobRestart");if(bjr)bjr.onclick=()=>{if(confirm("Recomeçar carreira do zero?")){Promise.resolve(wipe()).then(boot);}};
   document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>{const r=acceptOffer(+b.dataset.accept);if(r.msg)toast(r.msg);render();});
   document.querySelectorAll("[data-reject]").forEach(b=>b.onclick=()=>{rejectOffer(+b.dataset.reject);render();});
   document.querySelectorAll("[data-loan]").forEach(b=>b.onclick=()=>{const r=acceptLoanOffer(+b.dataset.loan,+b.dataset.share);if(r&&r.msg)toast(r.msg);render();});
@@ -1876,9 +1876,11 @@ function boot(){
   document.getElementById("splash")?.remove();
   applyAnimClass();                          // respeita a preferência de animações / reduzir movimento
   requestPersist();                          // pede ao browser para não despejar a gravação
-  if(load()&&G){if(typeof ensureCareer==="function")ensureCareer();if(typeof ensureRoles==="function")ensureRoles();if(typeof ensureDays==="function")ensureDays();if(typeof ensureTraits==="function")ensureTraits();if(typeof ensureInstr==="function")ensureInstr();if(typeof ensureAch==="function")ensureAch();if(typeof ensureCoach==="function")ensureCoach();if(typeof ensureSupport==="function")ensureSupport();if(typeof ensureCoaches==="function")ensureCoaches();if(typeof ensurePitch==="function")ensurePitch();if(G.press&&!G.press.qs)G.press=null;TAB="home";render(); if(hasNewsNew())setTimeout(()=>{ if(G)openNews(); },700);}
-  else{ markNewsSeen(); splashScreen(); }
+  load().then(ok=>{ if(ok&&G){if(typeof ensureCareer==="function")ensureCareer();if(typeof ensureRoles==="function")ensureRoles();if(typeof ensureDays==="function")ensureDays();if(typeof ensureTraits==="function")ensureTraits();if(typeof ensureInstr==="function")ensureInstr();if(typeof ensureAch==="function")ensureAch();if(typeof ensureCoach==="function")ensureCoach();if(typeof ensureSupport==="function")ensureSupport();if(typeof ensureCoaches==="function")ensureCoaches();if(typeof ensurePitch==="function")ensurePitch();if(G.press&&!G.press.qs)G.press=null;TAB="home";render(); if(hasNewsNew())setTimeout(()=>{ if(G)openNews(); },700);}
+    else{ markNewsSeen(); splashScreen(); } });
 }
+let _saveErrShown=0;
+function onSaveError(e){ if(Date.now()-_saveErrShown<60000)return; _saveErrShown=Date.now(); try{ toast("⚠️ Não foi possível gravar o jogo neste dispositivo. Exporta uma cópia em Gravações."); }catch(x){} }
 function downloadText(filename,text){ try{ const blob=new Blob([text],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},600); }catch(e){ toast("Descarregar não disponível — usa o copiar código."); } }
 function openExport(){
   const data=exportSave(); if(!data||data==="null"){ toast("Nada para exportar."); return; }
@@ -1938,9 +1940,9 @@ function openSaves(){
     }
     mo.querySelector("#slotList").innerHTML=rows;
     mo.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{const n=+b.dataset.open, info=slotInfo(n);
-      if(info.exists&&!info.broken){ if(loadSlot(n)){ close(); TAB="home"; render(); } }
+      if(info.exists&&!info.broken){ loadSlot(n).then(ok=>{ if(ok){ close(); TAB="home"; render(); } else toast("Não foi possível abrir esta gravação."); }); }
       else { setSlot(n); close(); document.getElementById("splash")?.remove(); splashScreen(); } });
-    mo.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const n=+b.dataset.del; if(confirm("Apagar a gravação do slot "+n+"?")){ const wasCur=(n===curSlot()); wipeSlot(n); if(wasCur){ close(); boot(); } else renderSlots(); }});
+    mo.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const n=+b.dataset.del; if(confirm("Apagar a gravação do slot "+n+"?")){ const wasCur=(n===curSlot()); const pr=wipeSlot(n); if(wasCur){ close(); Promise.resolve(pr).then(boot); } else renderSlots(); }});
   }
   mo.querySelector("#svExport").onclick=()=>openExport();
   mo.querySelector("#svImport").onclick=()=>openImport(()=>{ close(); TAB="home"; render(); });

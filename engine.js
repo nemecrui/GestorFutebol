@@ -1402,16 +1402,72 @@ function curSlot(){ try{ return parseInt(localStorage.getItem("gestorafb_slot"))
 function setSlot(n){ try{ localStorage.setItem("gestorafb_slot",String(n||1)); }catch(e){} }
 function migrate(o){ if(!o)return null; if(o.version===7)return o; return null; /* versões antigas recomeçam; migrações futuras aqui */ }
 function migrateLegacy(){ try{ const legacy=localStorage.getItem("gestorafb"); if(legacy && !localStorage.getItem(slotKey(1))){ localStorage.setItem(slotKey(1),legacy); localStorage.removeItem("gestorafb"); } }catch(e){} }
-function save(){ if(typeof localStorage==="undefined")return; try{localStorage.setItem(slotKey(curSlot()),JSON.stringify(G));}catch(e){} }
-function loadSlot(n){ if(typeof localStorage==="undefined")return false; try{ const s=localStorage.getItem(slotKey(n)); if(s){ const m=migrate(JSON.parse(s)); if(m){G=m; setSlot(n); return true;} } }catch(e){} return false; }
-function load(){ if(typeof localStorage==="undefined")return false; migrateLegacy(); return loadSlot(curSlot()); }
-function wipeSlot(n){ try{ localStorage.removeItem(slotKey(n)); }catch(e){} if(n===curSlot())G=null; }
-function wipe(){ wipeSlot(curSlot()); }
-function slotInfo(n){ try{ const s=localStorage.getItem(slotKey(n)); if(!s)return {exists:false}; const o=JSON.parse(s); if(!o||o.version!==7)return {exists:true,broken:true};
-  const d=o.divisions&&o.divisions[o.myDiv], club=d&&d.clubs[o.myId];
-  return {exists:true, name:(o.manager&&o.manager.name)||"—", club:club?club.name:"—", division:d?d.name:"—", season:o.season||1, fired:!!o.fired}; }catch(e){ return {exists:true,broken:true}; } }
-function exportSave(){ try{ return JSON.stringify(G||JSON.parse(localStorage.getItem(slotKey(curSlot()))||"null")); }catch(e){ return ""; } }
-function importSave(str,n){ try{ const o=migrate(JSON.parse(str)); if(!o)return {ok:false,msg:"Ficheiro inválido ou de versão diferente."}; const slot=n||curSlot(); localStorage.setItem(slotKey(slot),JSON.stringify(o)); setSlot(slot); G=o; return {ok:true}; }catch(e){ return {ok:false,msg:"Não foi possível ler a gravação."}; } }
+/* Gravações em IndexedDB, comprimidas (gzip). O localStorage só guarda um resumo pequeno de cada slot (para a lista de gravações).
+   save() continua síncrono para quem o chama: tira uma "fotografia" do jogo e grava em segundo plano; se pedirem vários saves seguidos
+   (ex.: simular a época), junta-os num só. Sem IndexedDB (browsers muito antigos / testes em node) volta ao localStorage como antes. */
+const _SV={db:null, mode:null, ready:null, busy:false, pending:false, lastErr:null, idle:null};
+function _svHasLS(){ try{ return typeof localStorage!=="undefined"&&!!localStorage; }catch(e){ return false; } }
+function _svMetaKey(n){ return SAVE_PREFIX+"meta_"+(n||1); }
+function _svMetaOf(o){ try{ const d=o.divisions&&o.divisions[o.myDiv], club=d&&d.clubs[o.myId];
+  return {v:o.version, name:(o.manager&&o.manager.name)||"—", club:club?club.name:"—", division:d?d.name:"—", season:o.season||1, fired:!!o.fired, at:Date.now()}; }catch(e){ return {v:0}; } }
+function _svOpen(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open("gestorfutebol",1);
+  r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains("saves"))db.createObjectStore("saves"); };
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); r.onblocked=()=>rej(new Error("blocked")); }catch(e){ rej(e); } }); }
+function _svReq(mode,fn){ return new Promise((res,rej)=>{ const tx=_SV.db.transaction("saves",mode), st=tx.objectStore("saves"); let out; const q=fn(st); if(q)q.onsuccess=()=>{ out=q.result; };
+  tx.oncomplete=()=>res(out); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error||new Error("abort")); }); }
+async function _svPack(json){ if(typeof CompressionStream==="undefined")return json;
+  const buf=await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); return {gz:true, data:buf}; }
+async function _svUnpack(rec){ if(rec==null)return null; if(typeof rec==="string")return rec;
+  if(rec.gz){ return await new Response(new Blob([rec.data]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); } return null; }
+async function _svWrite(slot,json,meta){
+  if(_SV.mode==="idb"){ const pk=await _svPack(json); await _svReq("readwrite",st=>st.put(pk,slotKey(slot))); }
+  else if(_SV.mode==="ls"){ localStorage.setItem(slotKey(slot),json); }
+  else return;
+  if(_svHasLS()){ try{ localStorage.setItem(_svMetaKey(slot),JSON.stringify(meta)); }catch(e){} } }
+async function _svRead(slot){
+  if(_SV.mode==="idb"){ const rec=await _svReq("readonly",st=>st.get(slotKey(slot))); const txt=await _svUnpack(rec); if(txt!=null)return txt; }
+  if(_svHasLS()){ try{ return localStorage.getItem(slotKey(slot)); }catch(e){} } return null; }
+function storeInit(){ if(_SV.ready)return _SV.ready;
+  _SV.ready=(async()=>{
+    if(typeof indexedDB==="undefined"){ _SV.mode=_svHasLS()?"ls":"none"; return; }
+    try{ _SV.db=await _svOpen(); _SV.mode="idb"; }catch(e){ _SV.mode=_svHasLS()?"ls":"none"; return; }
+    if(!_svHasLS())return;
+    migrateLegacy();
+    for(let n=1;n<=3;n++){ try{ const s=localStorage.getItem(slotKey(n)); if(!s)continue;          // passa as gravações antigas do localStorage para o IndexedDB
+      const has=await _svReq("readonly",st=>st.count(slotKey(n))); if(has){ localStorage.removeItem(slotKey(n)); continue; }
+      let meta={v:0}; try{ meta=_svMetaOf(JSON.parse(s)); }catch(e){}
+      await _svWrite(n,s,meta);
+      const back=await _svRead(n); if(back===s)localStorage.removeItem(slotKey(n));   // só apaga a cópia antiga depois de confirmar a nova
+    }catch(e){ _SV.lastErr=e; } }
+  })();
+  return _SV.ready; }
+function _svFlush(){
+  if(_SV.busy){ _SV.pending=true; return _SV.idle; }
+  _SV.busy=true;
+  _SV.idle=(async()=>{ try{ await storeInit();
+    do{ _SV.pending=false; if(!G)break; const slot=curSlot(), json=JSON.stringify(G), meta=_svMetaOf(G);
+      try{ await _svWrite(slot,json,meta); _SV.lastErr=null; }catch(e){ _SV.lastErr=e; if(typeof onSaveError==="function")onSaveError(e); }
+    }while(_SV.pending);
+  }finally{ _SV.busy=false; } })();
+  return _SV.idle; }
+function _svIdle(){ return _SV.busy&&_SV.idle?_SV.idle.catch(()=>{}):Promise.resolve(); }
+function save(){ if(typeof G==="undefined"||!G)return; if(!_svHasLS()&&typeof indexedDB==="undefined")return; _svFlush(); }
+function saveNow(){ return _svFlush(); }                 // devolve uma Promise (para quem precisa de esperar)
+async function loadSlot(n){ try{ await _svIdle(); await storeInit(); const s=await _svRead(n); if(s){ const m=migrate(JSON.parse(s)); if(m){ G=m; setSlot(n); return true; } } }catch(e){} return false; }
+async function load(){ if(!_svHasLS()&&typeof indexedDB==="undefined")return false; await storeInit(); return loadSlot(curSlot()); }
+function wipeSlot(n){ if(n===curSlot())G=null;
+  const rm=()=>{ if(_svHasLS()){ try{ localStorage.removeItem(slotKey(n)); localStorage.removeItem(_svMetaKey(n)); }catch(e){} } };
+  rm(); return _svIdle().then(storeInit).then(()=>{ rm(); if(_SV.mode==="idb")return _svReq("readwrite",st=>st.delete(slotKey(n))); }).catch(()=>{}); }   // espera por uma gravação a meio antes de apagar
+function wipe(){ return wipeSlot(curSlot()); }
+function slotInfo(n){ try{
+    const m=_svHasLS()?localStorage.getItem(_svMetaKey(n)):null;
+    let o=m?JSON.parse(m):null;
+    if(!o){ const s=_svHasLS()?localStorage.getItem(slotKey(n)):null; if(!s)return {exists:false}; o=_svMetaOf(JSON.parse(s)); }   // gravação antiga ainda por migrar
+    if(o.v!==7)return {exists:true,broken:true};
+    return {exists:true, name:o.name, club:o.club, division:o.division, season:o.season, fired:!!o.fired}; }catch(e){ return {exists:true,broken:true}; } }
+function exportSave(){ try{ return G?JSON.stringify(G):""; }catch(e){ return ""; } }
+function importSave(str,n){ try{ const o=migrate(JSON.parse(str)); if(!o)return {ok:false,msg:"Ficheiro inválido ou de versão diferente."}; const slot=n||curSlot(); setSlot(slot); G=o; save(); return {ok:true}; }catch(e){ return {ok:false,msg:"Não foi possível ler a gravação."}; } }
+if(typeof document!=="undefined")document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&_SV.pending&&!_SV.busy)_svFlush(); });
 function requestPersist(){ try{ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist(); }catch(e){} }
 
 /* ---------- Fase 2: treinador, direção, objetivos ---------- */
@@ -2439,6 +2495,6 @@ if(typeof module!=="undefined"&&module.exports){
     maybeEvent,buildEvent,resolveEvent,dismissEvent,applyEventEffects,allEvents,
     pickRival,rivalReact,resolveRivalDuel,
     cupCreate,cupAdvanceRound,cupUserTie,clubByShort,cupRoundName,cupRoundDue,cupAvailable,simulateET,divDefs,firingReasons,requestBudget,budgetForObjective,budgetCapRoom,divOfShort,penaltyShootout,PRONAC,DIV2,
-    curSlot,setSlot,loadSlot,wipeSlot,slotInfo,exportSave,importSave,requestPersist,
+    curSlot,setSlot,loadSlot,wipeSlot,slotInfo,exportSave,importSave,requestPersist,storeInit,saveNow,
     myDivObj,myClubs,me, getG:()=>G, setG:x=>{G=x}, getPID:()=>PID };
 }
