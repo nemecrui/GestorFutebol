@@ -611,16 +611,20 @@ function openCallChat(o,mode){
   const lines=(mode==="miss")?["Mister, obrigado por ligar de volta.", o.lines[1]]
             :(mode==="think")?["Então mister, já pensou na nossa proposta?"]
             :o.lines.slice();
-  const card=`A proposta é esta:<div class="pcprop"><b>Contrato:</b> ${o.mid?"até ao fim da próxima época":"2 épocas"}<br><b>Objetivo:</b> ${o.obj}<br><b>Orçamento:</b> ${money(cl.budget||0)}<br><b>Começa:</b> ${startTxt}</div>`;
+  const card=`A proposta é esta:<div class="pcprop"><b>Contrato:</b> ${o.mid?"até ao fim da próxima época":"2 épocas"}<br><b>Objetivo:</b> ${o.obj}<br><b>Orçamento:</b> ${money(cl.budget||0)}<br><b>Começa:</b> ${startTxt}${(!G.fired&&o.why==="assedio")?`<br><b>Compensação:</b> paga pelo ${cl.name}`:""}</div>`;
   const un=o.mid?"jornada":"semana";
+  const canLev=!G.fired&&!o.lev;
   callChat({avatar:callAvatar(cl,true), title:"Presidente do "+cl.name, seq:lines.concat([card]),
     opts:[{l:"✅ Aceito, conte comigo",a:"yes",cls:"pcg",sub:G.fired?"":"deixas o "+me().name},
-          {l:"🤔 Deixe-me pensar",a:"think",sub:"responder até à próxima "+un},
-          {l:"🙅 Obrigado, mas não",a:"no"}],
+          {l:"🤔 Deixe-me pensar",a:"think",sub:"responder até à próxima "+un}]
+          .concat(canLev?[{l:"🗣️ Vou falar com a minha direção",a:"lev",me:"Vou falar primeiro com a minha direção."}]:[])
+          .concat([{l:"🙅 Obrigado, mas não",a:"no"}]),
     pick:(a,say,close)=>{
       if(a==="yes"){ say("Excelente! Bem-vindo ao "+cl.name+", mister. Amanhã apresentamo-lo aos jogadores."); if(typeof sndCheer==="function")sndCheer();
         close(1500,()=>{ callAnswer(o.id,"yes",how); TAB="home"; window.scrollTo(0,0); toast("✍️ Novo clube: "+cl.name); }); }
       else if(a==="think"){ say("Combinado. Fico à espera da sua resposta."); callAnswer(o.id,"think",how); close(1200); }
+      else if(a==="lev"){ say("Compreendo. Fale com quem tem de falar, eu espero até à próxima "+un+"."); callAnswer(o.id,"think",how);
+        close(1300,()=>{ const r=offerLeverage(o.id); if(r&&r.ok)toast(r.res==="counter"?"📩 A tua direção fez-te uma contraproposta: vê o 📱":"📩 A tua direção respondeu: vê o 📱"); }); }
       else { say("Compreendo. Boa sorte, mister."); callAnswer(o.id,"no",how); close(1200); } } });
 }
 function openJorChat(R){
@@ -701,6 +705,7 @@ function openPhone(tab,thread){
     const bk=B.querySelector("#phBack"); if(bk)bk.onclick=()=>draw(null);
     B.querySelectorAll("[data-th]").forEach(r=>r.onclick=()=>draw(r.dataset.th));
     B.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{ const r=phoneAct(+b.dataset.pa,b.dataset.c);
+      if(r.joined){ mo.remove(); TAB="home"; render(); window.scrollTo(0,0); toast("✍️ Novo clube: "+me().name); return; }
       if(r.go&&r.go.market){ mo.remove(); TAB="market"; render(); const p=(G.freeAgents||[]).find(x=>x.id===r.go.pid); if(p&&typeof openScout==="function")openScout(p,{}); return; }
       draw(th); });
     B.querySelectorAll("[data-pcb]").forEach(b=>b.onclick=()=>{ const o=offerList().find(x=>String(x.id)===b.dataset.pcb); if(!o)return; mo.remove(); openCallChat(o,o.st); });
