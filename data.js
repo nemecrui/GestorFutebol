@@ -103,7 +103,8 @@ const GAME_DATA = {
 	"AD Esposende": "crests/AD_Esposende.png",
 	"Os Regadinhas": "crests/Os_Regadinhas.png",
 	"GD Figueiredo": "crests/GD_Figueiredo.png",
-	"MJ Póvoa": "crests/MJ_Povoa.png"
+	"MJ Póvoa": "crests/MJ_Povoa.png",
+	"GD Guisande": "crests/GD_Guisande.png"
   },
 
   /* ---- TREINADORES (nome do treinador e adjuntos por clube) ----
@@ -119,7 +120,8 @@ const GAME_DATA = {
 	"FC Prazins Corvite": { n:"Adriano Araújo", adjuntos:["Miguel Oliveira", "Marcos Pereira"] },
 	"ATL Cabeceirense": { n:"Zé Rui Moreira", adjuntos:["Zé Henrique", "Nuno Costa", "Filipe Coelho", "Bernardino Salsinha"] },
 	"AD Esposende": { n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"] },
-	"MJ Póvoa": {n:"Tita", adjuntos:["Hugo Fernandes"] }
+	"MJ Póvoa": {n:"Tita", adjuntos:["Hugo Fernandes"] },
+	"GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"] }
   },
 
   /* ---- ÓRGÃOS DE COMUNICAÇÃO (conferências de imprensa) ----
