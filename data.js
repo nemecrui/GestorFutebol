@@ -104,7 +104,8 @@ const GAME_DATA = {
 	"Os Regadinhas": "crests/Os_Regadinhas.png",
 	"GD Figueiredo": "crests/GD_Figueiredo.png",
 	"MJ Póvoa": "crests/MJ_Povoa.png",
-	"GD Guisande": "crests/GD_Guisande.png"
+	"GD Guisande": "crests/GD_Guisande.png",
+	"CD Maximinense": "crests/Maximinense.png"
   },
 
   /* ---- TREINADORES (nome do treinador e adjuntos por clube) ----
