@@ -122,7 +122,8 @@ const GAME_DATA = {
 	"ATL Cabeceirense": { n:"Zé Rui Moreira", adjuntos:["Zé Henrique", "Nuno Costa", "Filipe Coelho", "Bernardino Salsinha"] },
 	"AD Esposende": { n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"] },
 	"MJ Póvoa": {n:"Tita", adjuntos:["Hugo Fernandes"] },
-	"GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"] }
+	"GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"] },
+	"CD Maximinense": {n:"Tiago Cerqueira", adjuntos:["João Costa", "Tiago Teixeira"] }
   },
 
   /* ---- ÓRGÃOS DE COMUNICAÇÃO (conferências de imprensa) ----
