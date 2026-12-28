@@ -625,23 +625,23 @@ const RELATO = {
   folcloreLance: {
     goal: [
       { build:["Canto batido para a área do {adv}...","O {gr} distrai-se com uma gaivota pousada no travessão..."],
-        reveal:"...e {jog} aproveita a distração para marcar! Golo dos mais insólitos!" },
+        reveal:"...e {jog} aproveita a distração para marcar! Golo dos mais insólitos!", anim:"l_seagull_goal" },
       { build:["Sai o canto e levanta-se uma rajada de vento forte...","A bola ganha um efeito impossível a caminho da baliza..."],
-        reveal:"...e entra directa, sem ninguém lhe tocar! Golo olímpico à conta do vento!" },
+        reveal:"...e entra directa, sem ninguém lhe tocar! Golo olímpico à conta do vento!", anim:"l_wind_goal" },
       { build:["{def} recebe tranquilo para atrasar ao seu guarda-redes...","...mas o relvado está encharcado e a bola trava..."],
-        reveal:"...escorrega e serve {jog} para o golo mais fácil da carreira!" },
+        reveal:"...escorrega e serve {jog} para o golo mais fácil da carreira!", anim:"l_slip_goal" },
       { build:["Bola dividida à entrada da área, toda a gente a saltar...","...a bola bate num pé, bate noutro, ressalta três vezes..."],
-        reveal:"...e enfia-se na baliza pelo meio da confusão! Golo pastelão, mas conta na mesma!" }
+        reveal:"...e enfia-se na baliza pelo meio da confusão! Golo pastelão, mas conta na mesma!", anim:"l_pinball_goal" }
     ],
     miss: [
       { build:["{jog} ganha as costas à defesa e fica isolado...","...mas um cão entra a correr no relvado!"],
-        reveal:"...o árbitro pára tudo e a enorme ocasião do {clube} evapora-se na confusão." },
+        reveal:"...o árbitro pára tudo e a enorme ocasião do {clube} evapora-se na confusão.", anim:"l_dog_miss" },
       { build:["{jog} arma o remate em plena área do {adv}..."],
-        reveal:"...e a bola FURA mesmo no momento do disparo! O lance morre ali, desinchado." },
+        reveal:"...e a bola FURA mesmo no momento do disparo! O lance morre ali, desinchado.", anim:"l_pop_miss" },
       { build:["Contra-ataque perigoso do {clube}, {jog} conduz para a baliza...","...quando os aspersores disparam de repente!"],
-        reveal:"...a bola pára morta numa poça e a defesa alivia. Contra-ataque estragado pela rega." },
+        reveal:"...a bola pára morta numa poça e a defesa alivia. Contra-ataque estragado pela rega.", anim:"l_sprinkler_miss" },
       { build:["{jog} prepara-se para rematar à baliza aberta...","...e uma galinha atravessa-lhe a frente!"],
-        reveal:"...distrai-se, atira para as couves e fica a olhar para a galinha. Que desperdício." }
+        reveal:"...distrai-se, atira para as couves e fica a olhar para a galinha. Que desperdício.", anim:"l_chicken_miss" }
     ]
   }
 };
@@ -670,7 +670,7 @@ function relatoCaptainSub(){ const p=RELATO.captainSub||[]; return p.length?_rel
 function relatoLance(branch, ctx){
   const pool=((RELATO.folcloreLance||{})[branch])||[]; if(!pool.length)return null;
   const o=_relPick(pool);
-  return { build:(o.build||[]).map(s=>_relFill(s,ctx)), reveal:o.reveal?_relFill(o.reveal,ctx):null };
+  return { build:(o.build||[]).map(s=>_relFill(s,ctx)), reveal:o.reveal?_relFill(o.reveal,ctx):null, anim:o.anim||null };
 }
 
 if(typeof module!=="undefined" && module.exports){

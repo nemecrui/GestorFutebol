@@ -1426,7 +1426,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   function concedePenalty(){(st[userSide].line||[]).forEach(id=>{const p=userClub.squad.find(x=>x.id===id);if(!p)return;const g=GROUP[p.pos];bumpR(id,g==="GK"?-0.3:g==="DEF"?-0.14:-0.04);});}
   function renderSquad(final){ if(!userSide)return; const rc=v=>v>=7?"#16a34a":v>=5?"#d9a400":"#e5484d"; const S=st[userSide];
     const rows=[...S.appeared].map(id=>{const p=userClub.squad.find(x=>x.id===id);if(!p)return "";
-      const m=mk[id]||{}, onPitch=S.line.includes(id); let ic=""; for(let k=0;k<(m.g||0);k++)ic+="⚽"; if(m.yc)ic+="🟨"; if(m.red)ic+="🟥"; if(m.on)ic+="⬆️"; if(m.off)ic+="⬇️"; if(final&&(p.injuredWeeks||0)>0)ic+="🤕";
+      const m=mk[id]||{}, onPitch=S.line.includes(id); let ic=""; for(let k=0;k<(m.g||0);k++)ic+="⚽"; if(m.yc)ic+="🟨"; if(m.red)ic+="🟥"; if(m.on)ic+="⬆️"; if(m.off)ic+="⬇️"; if(m.inj&&!final)ic+="🤕"; if(final&&(p.injuredWeeks||0)>0)ic+="🤕";
       const rv=final?(p.lastRating!=null?p.lastRating:(liveR[id]||6)):(liveR[id]!=null?liveR[id]:6);
       return `<div class="sq-row" style="${onPitch?'':'opacity:.5'}"><span class="sq-nm"><span class="pill ${posClass(p.pos)}" style="font-size:9px">${p.pos}</span> ${p.name} ${ic}</span><b style="color:${rc(rv)}">${(+rv).toFixed(1)}</b></div>`;
     }).join("");
@@ -1445,6 +1445,8 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
     else if(e.type==="disallowed"){ addEvLine(e.side,"🚫",{m,name:"golo anulado"});stat[e.side].sot++;setComment("Golo anulado ao "+nameOf(e.side)+"!",3);pauseUntil=Date.now()+1700; sndWhistle("foul"); if(!seqActive)showAnimSide("offside",e.side); }
     else if(e.type==="penmiss"){ if(mp)mp.cheer(e.side,false); addEvLine(e.side,"❌",{m,name:nameByPid(e.side,e.pid)+" — penálti falhado"});stat[e.side].sh++;stat[e.side].sot++; if(userSide&&e.side===userSide)bumpR(e.pid,-0.8); setComment("Penálti falhado — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),3);pauseUntil=Date.now()+1800; }
     else if(e.type==="fkmiss"){ addEvLine(e.side,"🧱",{m,name:nameByPid(e.side,e.pid)+" — livre desperdiçado"});stat[e.side].sh++; setComment("Livre desperdiçado — "+nameOf(e.side)+" · "+nameByPid(e.side,e.pid),2);pauseUntil=Date.now()+1500; }
+    else if(e.type==="injury"){ addEvLine(e.side,"🤕",{m,name:nameByPid(e.side,e.pid)+(e.out?" — lesionado":" — recupera")});tlDot(m,"#f97316"); if(userSide&&e.side===userSide&&e.out&&mk[e.pid])mk[e.pid].inj=true; pauseUntil=Math.max(pauseUntil,Date.now()+1500); }
+    else if(e.type==="injoff"){ const nm=lastName(nameByPid(e.side,e.pid)); addEvLine(e.side,"➖",{m,name:nm+" sai lesionado, sem substituto"}); setComment(nameOf(e.side)+" fica com menos um: "+nm+" saiu lesionado e já não há substituições.",3); }
     else if(e.type==="sub"){ const outN=lastName(nameByPid(e.side,e.outId)), inN=lastName(nameByPid(e.side,e.inId));
       addEvLine(e.side,"🔁",{m,name:"sai "+outN+", entra "+inN});tlDot(m,"#3b8cff");
       if(userSide&&e.side===userSide){ if(mk[e.outId])mk[e.outId].off=true; mk[e.inId]={g:0,yc:false,red:false,on:true,off:false}; if(liveR[e.inId]==null)liveR[e.inId]=6.0; }
@@ -1452,16 +1454,25 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       // quem sai pode não gostar: esbraceja e dá um pontapé na garrafa/geleira (mais provável nos temperamentais e no capitão)
       const outP=(e.side==="H"?home:away).squad.find(x=>x.id===e.outId);
       const hot=outP&&typeof hasTrait==="function"&&(hasTrait(outP,"temperamental")||hasTrait(outP,"criaCaso"));
-      const angry=!!outP&&Math.random()<(hot?0.55:(capLine?0.45:0.16));
+      const angry=!e.inj&&!!outP&&Math.random()<(hot?0.55:(capLine?0.45:0.16));   // quem sai lesionado não se zanga
       const prop=Math.random()<0.5?"bottle":"cooler";
       if(angry&&userSide&&e.side===userSide&&outP)outP.morale=clamp((outP.morale==null?65:outP.morale)-2,0,100);   // efeito ligeiro: fica amuado
-      setComment(angry?(outN+" não gostou de sair: sai a esbracejar e "+(prop==="bottle"?"pontapeia uma garrafa de água!":"dá um pontapé na geleira!")):(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN)), (angry||capLine)?2:1);
+      if(e.inj)setComment("Substituição forçada no "+nameOf(e.side)+": "+outN+" sai lesionado, entra "+inN,2); else setComment(angry?(outN+" não gostou de sair: sai a esbracejar e "+(prop==="bottle"?"pontapeia uma garrafa de água!":"dá um pontapé na geleira!")):(capLine||("Substituição no "+nameOf(e.side)+": entra "+inN)), (angry||capLine)?2:1);
       if(paused&&userSide&&e.side===userSide){ subAnimQ.push({side:e.side,data:{in:inN,out:outN,angry,prop},txt:outN+" não gostou de sair: sai a esbracejar e "+(prop==="bottle"?"pontapeia uma garrafa de água!":"dá um pontapé na geleira!")}); }   // a tua substituição: mostra quando fechares o painel
       else if(!seqActive&&animEl&&animEl.hidden&&typeof animOn==="function"&&animOn()){ showAnimSide("sub",e.side,{in:inN,out:outN,angry,prop}); pauseUntil=Math.max(pauseUntil,Date.now()+(angry?5600:5000)/(speed>=3?1.6:speed===2?1.25:1)); } }
     if(userSide)renderSquad(false);
   }
+  // lesionado que tem de sair: cena da saída e depois a troca (tu escolhes; a IA troca sozinha; sem trocas joga com menos um)
+  function injuryExit(e){ const shown=!!(animEl&&typeof animOn==="function"&&animOn()), ms=shown?7400:1400;
+    if(shown)showAnimSide("carry",e.side,{name:lastName(nameByPid(e.side,e.pid))});
+    setTimeout(()=>{ pauseUntil=Math.max(pauseUntil,Date.now()+ms); },0);
+    setTimeout(()=>{ if(mo.parentNode)resolveInjury(e); }, ms-250); }
+  function resolveInjury(e){ const S=st[e.side]; if(!(S.injPend||[]).some(q=>q.pid===e.pid))return;
+    const mine=!!(userSide&&e.side===userSide);
+    if(mine&&S.subs<liveMaxSubs(st)&&liveBench(st,userSide).some(p=>!S.line.includes(p.id))){ openChanges(false,{forceOut:e.pid}); return; }
+    const r=liveResolveInjury(st,e.side,e.pid,mine?null:"auto"); if(r.sub)processEvent(r.sub); else if(r.ev)processEvent(r.ev); }
   function aiSubTry(side){ const r=aiMaybeSub(st,side); if(r)processEvent({m:st.minute,side,type:"sub",outId:r.outId,inId:r.inId}); }
-  function openChanges(atHT){ if(!userSide)return; paused=true; const S=st[userSide], club=userClub; let sel=null, subsThisOpen=0, talkedHT=false, talkMsg="";
+  function openChanges(atHT,opt){ if(!userSide)return; opt=opt||{}; paused=true; const S=st[userSide], club=userClub, forced=(opt.forceOut!=null?opt.forceOut:null); let sel=forced, subsThisOpen=0, winSubs=0, talkedHT=false, talkMsg="";
     const cm=document.createElement("div");cm.className="modal";cm.style.zIndex="45";
     function draw(){ const maxS=liveMaxSubs(st);
       let talkBlock="";
@@ -1482,6 +1493,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       cm.innerHTML=`<div class="box"><button class="close" id="cgClose">✕</button>
         <div style="font-weight:800;font-size:16px;margin-bottom:6px">${atHT?"Intervalo · "+st.hg+"–"+st.ag:"Alterações · "+st.minute+"'"}</div>
         ${talkBlock}
+        ${(forced!=null&&S.line.includes(forced))?`<div style="background:rgba(249,115,22,.15);border:1px solid #f97316;border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:8px">🤕 <b>${nameByPid(userSide,forced)}</b> não pode continuar. Escolhe quem entra (não gasta janela). Se fechares sem trocar, jogas com menos um.</div>`:""}
         <div class="muted" style="font-size:12px;margin-bottom:8px">Substituições ${S.subs}/${maxS} · janelas ${windowsUsed}/3${atHT?" · intervalo (livre)":""}. Tática à vontade.</div>
         <div class="row" style="gap:6px;margin-bottom:8px">
           <select id="cgForm" style="flex:1">${Object.keys(FORMATIONS).map(f=>`<option${S.form===f?' selected':''}>${f}</option>`).join("")}</select>
@@ -1505,13 +1517,13 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       cm.querySelectorAll("[data-out]").forEach(el=>el.onclick=()=>{sel=+el.dataset.out;draw();});
       cm.querySelectorAll("[data-in]").forEach(el=>el.onclick=()=>{ if(sel==null){toast("Escolhe primeiro quem sai.");return;}
         if(S.subs>=maxS){toast("Já usaste todas as substituições.");return;}
-        if(!atHT && windowsUsed>=3 && subsThisOpen===0){toast("Sem janelas de substituição restantes.");return;}
+        if(!atHT && windowsUsed>=3 && winSubs===0 && sel!==forced){toast("Sem janelas de substituição restantes.");return;}
         const r2=liveSub(st,userSide,sel,+el.dataset.in);
-        if(r2.ok){ subsThisOpen++; processEvent({m:st.minute,side:userSide,type:"sub",outId:r2.outId,inId:r2.inId}); sel=null; draw(); }
+        if(r2.ok){ subsThisOpen++; const fz=(r2.outId===forced); if(!fz)winSubs++; processEvent({m:st.minute,side:userSide,type:"sub",outId:r2.outId,inId:r2.inId,inj:fz}); sel=null; draw(); }
         else toast(r2.msg||"Não foi possível."); });
       cm.querySelector("#cgClose").onclick=fin; cm.querySelector("#cgDone").onclick=fin;
     }
-    function fin(){ if(subsThisOpen>0 && !atHT)windowsUsed++; cm.remove(); paused=false; renderSquad(false); if(subAnimQ.length)playNextSubAnim(); }
+    function fin(){ if(winSubs>0 && !atHT)windowsUsed++; if(forced!=null){ const r=liveResolveInjury(st,userSide,forced,null); if(r.ev)processEvent(r.ev); } cm.remove(); paused=false; renderSquad(false); if(subAnimQ.length)playNextSubAnim(); }
     draw(); document.body.appendChild(cm);
   }
   function finish(){ clearInterval(timer); if(seqTimer){clearTimeout(seqTimer);seqTimer=null;} seqActive=false; seqSkip=null; evQueue=[]; hideAnim();
@@ -1559,7 +1571,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       seqActive=false; paused=false; lastSeqAt=Date.now(); pauseUntil=Date.now()+hold; drainQueue(); }
     function nextLine(){ if(done)return; if(i<buildLines.length){const t=buildLines[i++]; setComment(t,0); seqTimer=setTimeout(nextLine,dwell(t));} else reveal(); }
     seqSkip=reveal; if(!buildLines||!buildLines.length){reveal();} else nextLine(); }
-  function isKeyMoment(e){ return e&&(e.type==="goal"||e.type==="penmiss"||e.type==="fkmiss"||e.type==="red"||e.type==="disallowed"); }
+  function isKeyMoment(e){ return e&&(e.type==="goal"||e.type==="penmiss"||e.type==="fkmiss"||e.type==="red"||e.type==="disallowed"||e.type==="injury"); }
   function mapEvent(e){ const side=e.side, ctx=mkCtx(side,{});
     if(e.type==="goal"){
       if(e.gtype==="own"){ ctx.def=nmPid(e.ogSide,e.ogPid); return {kind:"own",branch:"goal",ctx}; }
@@ -1571,6 +1583,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
     if(e.type==="fkmiss"){ if(e.pid)ctx.jog=nmPid(e.side,e.pid); return {kind:"freekick",branch:pick(["wall","save","out"]),ctx}; }
     if(e.type==="red"){ if(e.pid)ctx.jog=nmPid(e.side,e.pid); return {kind:"red",branch:(e.second?"second":"direct"),ctx}; }
     if(e.type==="disallowed"){ return {kind:"chance",branch:(e.controv?"mistake":"disallowed"),ctx}; }
+    if(e.type==="injury"){ if(e.pid)ctx.jog=nmPid(e.side,e.pid); return {kind:"injury",branch:(e.out?"grave":"light"),ctx}; }
     return null; }
   function startEventSeq(e){ const mp=(typeof relatoSeq==="function")?mapEvent(e):null;
     let seq=mp?relatoSeq(mp.kind,mp.branch,mp.ctx):null;
@@ -1581,13 +1594,14 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
     if(!seq){ processEvent(e); lastSeqAt=Date.now(); drainQueue(); return; }
     playSeq(seq.build, ()=>{
       if(e.type==="goal"){                                               // a animação + o relato SÃO a revelação; o festejo (banner/resultado) vem logo a seguir
-        if(mp)showAnim(mp.kind,mp.branch,e.side);
+        if(seq.anim)showAnimSide(seq.anim,e.side); else if(mp)showAnim(mp.kind,mp.branch,e.side);   // golo insólito: cena própria
         const rc=seq.reveal; if(rc)setComment(rc,0);
         pauseUntil=Date.now()+Math.max(3200,(rc?dwell(rc):0)+1200);
-        setTimeout(()=>{ if(mo.parentNode)processEvent(e); }, 1050);     // banner/resultado/festejo quando a bola entra
+        setTimeout(()=>{ if(mo.parentNode)processEvent(e); }, seq.anim?1800:1050);     // banner/resultado/festejo quando a bola entra
         return null;
       }
       processEvent(e);
+      if(e.type==="injury"&&e.out){ injuryExit(e); return seq.reveal; }      // sai de maca / ambulância / burro / carrinho / trator / drone
       if(mp)showAnim(mp.kind,mp.branch,e.side);
       return seq.reveal;
     }); }
@@ -1600,12 +1614,12 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
       isSave=(branch==="save"); seq=relatoSeq(kind,branch,ctx); animKind=kind; animBranch=branch; }
     if(!seq)return false;
     setPossTint(possSide=side); stat[side].sh++; if(isSave)stat[side].sot++;
-    playSeq(seq.build, ()=>{ showAnim(animKind,animBranch,side); return seq.reveal; }); return true; }
+    playSeq(seq.build, ()=>{ if(seq.anim)showAnimSide(seq.anim,side); else showAnim(animKind,animBranch,side); return seq.reveal; }); return true; }
   function startFolclore(side){ if(typeof relatoFolclore!=="function")return false;
     const lines=relatoFolclore(mkCtx(side,{})); if(!lines||!lines.length)return false;
     if(side)setPossTint(possSide=side);
     const at=(typeof relatoFolcloreAnim==="function")?relatoFolcloreAnim(lines):null;
-    playSeq(lines, at?(()=>{ showAnimType(at); return null; }):null); return true; }
+    playSeq(lines, null); if(at)showAnimSide(at,side||"H"); return true; }   // a cena aparece logo com o texto
   function drainQueue(){ if(seqActive)return;
     while(evQueue.length){ const e=evQueue.shift();
       if(isKeyMoment(e)){ startEventSeq(e); return; } else processEvent(e); } }

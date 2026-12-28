@@ -916,7 +916,7 @@ function liveRate(st){
     uS.atk*=eE.uAtk;uS.mid*=eE.uMid;uS.def*=eE.uDef; oS.atk*=eE.oAtk;oS.mid*=eE.oMid;oS.def*=eE.oDef;
     if(uH){irH=eE.uRate;irA=eE.oRate;} else {irA=eE.uRate;irH=eE.oRate;}
   }
-  const rt=offRateFrom(hS,aS,st.H.gone.length,st.A.gone.length);
+  const rt=offRateFrom(hS,aS,st.H.gone.length+(st.H.short||0),st.A.gone.length+(st.A.short||0));   // expulsos + lesionados sem substituto
   rt.hx*=irH; rt.ax*=irA;
   const _pf=(st.pitch&&st.pitch.play)||1; rt.hx*=_pf; rt.ax*=_pf;      // piso mau = jogo mais pobre
   return rt;
@@ -961,8 +961,37 @@ function liveStep(st){
   const _cm=(st.refD&&st.refD.cardMult)||1;
   if(Math.random()<0.0125*_cm*(st.userSide==="H"?uFoul:1))liveFoul(st,"H",m,out);
   if(Math.random()<0.0125*_cm*(st.userSide==="A"?uFoul:1))liveFoul(st,"A",m,out);
+  liveInjuryRoll(st,"H",m,out); liveInjuryRoll(st,"A",m,out);                // lesões durante o jogo (raras)
   st.events.push(...out);
+  ["H","A"].forEach(sd=>{ const S=sd==="H"?st.H:st.A; (S.injPend||[]).slice().forEach(q=>{ if(m-q.m>=4){ const r=liveResolveInjury(st,sd,q.pid,"auto"); if(r.sub)out.push(r.sub); else if(r.ev)out.push(r.ev); } }); });   // ninguém tratou: troca automática
   return out;
+}
+/* lesão no jogo ao vivo: ~1 em cada 6-8 jogos por equipa; ~55% obrigam a sair (fica lesionado jornadas), o resto recupera */
+function liveInjuryRoll(st,side,m,out){
+  const S=side==="H"?st.H:st.A, club=side==="H"?st.home:st.away;
+  if(m<3||m>=st.maxMin-1||S.line.length<8)return;
+  if(Math.random()>=0.0016*((st.pitch&&st.pitch.injury)||1))return;
+  const pend=new Set((S.injPend||[]).map(q=>q.pid));
+  const cands=S.line.map(id=>club.squad.find(x=>x.id===id)).filter(p=>p&&!pend.has(p.id)); if(!cands.length)return;
+  let tot=0; const w=cands.map(p=>{ const f=st.fit[p.id]==null?100:st.fit[p.id]; const x=(GROUP[p.pos]==="GK"?0.4:1)*(1+(100-f)/40+Math.max(0,p.age-29)*0.04); tot+=x; return x; });
+  let r=Math.random()*tot, p=cands[0]; for(let i=0;i<cands.length;i++){ if((r-=w[i])<0){ p=cands[i]; break; } }
+  const off=Math.random()<0.55, e={m,side,type:"injury",pid:p.id,out:off};
+  if(off){ const wk=Math.max(1,rollInjury()); p.injuredWeeks=Math.max(p.injuredWeeks||0,wk); e.weeks=wk;
+    if(!S.injPend)S.injPend=[]; S.injPend.push({pid:p.id,m});
+    if(typeof G!=="undefined"&&G&&club===me())addNews("🤕 "+p.name+" lesionou-se durante o jogo ("+injuryLabel(wk)+") — fora "+wk+" jornada"+(wk>1?"s":"")+"."); }
+  out.push(e);
+}
+/* tira o lesionado: inId = suplente escolhido | "auto" (melhor da posição) | null (sai sem substituto → joga com menos um) */
+function liveResolveInjury(st,side,pid,inId){
+  const S=side==="H"?st.H:st.A, club=side==="H"?st.home:st.away;
+  S.injPend=(S.injPend||[]).filter(q=>q.pid!==pid);
+  if(!S.line.includes(pid))return {ok:true};
+  if(inId==="auto"){ inId=null; const p=club.squad.find(x=>x.id===pid);
+    if(p&&S.subs<liveMaxSubs(st)){ const bench=liveBench(st,side).filter(b=>!S.line.includes(b.id)), g=GROUP[p.pos], best=a=>a.sort((x,y)=>ability(y)-ability(x))[0];
+      const c=best(bench.filter(b=>GROUP[b.pos]===g))||(g!=="GK"?best(bench.filter(b=>GROUP[b.pos]!=="GK")):best(bench)); if(c)inId=c.id; } }
+  if(inId!=null){ const r=liveSub(st,side,pid,inId); if(r.ok)return {ok:true,sub:{m:st.minute,side,type:"sub",outId:pid,inId,inj:true}}; }
+  S.line=S.line.filter(id=>id!==pid); if(S.off)S.off.add(pid); S.short=(S.short||0)+1;
+  const e={m:st.minute,side,type:"injoff",pid}; st.events.push(e); return {ok:true,short:true,ev:e};
 }
 function liveSub(st,side,outId,inId){
   const S=side==="H"?st.H:st.A, club=side==="H"?st.home:st.away;
@@ -1000,7 +1029,7 @@ function liveApplyEnergy(st){
       if(full){ const start=(p.energy==null?100:p.energy), endFit=(st.fit[p.id]!=null?st.fit[p.id]:start);
         const loss=Math.round(Math.max(0,start-endFit)*0.35);        // só uma fração do gás gasto vira desgaste persistente
         p.energy=clamp(start-loss,0,100);
-        if((p.injuredWeeks||0)<=0 && endFit<38 && Math.random()<(0.02+(38-endFit)/100*0.05)*((st.pitch&&st.pitch.injury)||1)){ p.injuredWeeks=rollInjury(); if(club===me())addNews("🤕 "+p.name+" lesionou-se ("+injuryLabel(p.injuredWeeks)+") — fora "+p.injuredWeeks+" jornada"+(p.injuredWeeks>1?"s":"")+"."); } }
+        if((p.injuredWeeks||0)<=0 && endFit<38 && Math.random()<(0.02+(38-endFit)/100*0.05)*0.75*((st.pitch&&st.pitch.injury)||1)){ /* ×0.75: parte das lesões passou para dentro do jogo */ p.injuredWeeks=rollInjury(); if(club===me())addNews("🤕 "+p.name+" lesionou-se ("+injuryLabel(p.injuredWeeks)+") — fora "+p.injuredWeeks+" jornada"+(p.injuredWeeks>1?"s":"")+"."); } }
     } else if(full){ if((p.injuredWeeks||0)>0){ p.injuredWeeks--; p.energy=clamp((p.energy==null?100:p.energy)+Math.round(recovery(p.age)*0.6),0,100); }
       else { p.energy=clamp((p.energy==null?100:p.energy)+Math.round(recovery(p.age)*2.5),0,100); } }
   }); };
@@ -2822,7 +2851,7 @@ if(typeof module!=="undefined"&&module.exports){
     UNEMP_MAX,ensureMarket,coachLeaves,coachHire,coachMarketTick,ensureUnemp,unempOpen,unempRing,unempAdvance,unempCallChance,callAnswer,unempMid,roundsLeftMy,divIdxOfGid,offerList,
     ensurePhone,phoneMsg,phoneCall,phoneUnread,phoneReadThread,phoneSeenCalls,phoneTick,phoneAct,vacantClubs,candChance,candLabel,candCan,candApply,candLeak,candTick,jorAnswer,pickApproachClub,approachNow,approachTick,offerLeverage,
     buyAsk,makeBid,completeBuy,
-    offRateFrom,createLive,liveStep,liveSub,liveSetTactic,aiMaybeSub,liveBench,liveResult,liveApplyEnergy,liveMaxSubs,liveReg,liveHalftime,liveDispMin,
+    offRateFrom,createLive,liveStep,liveSub,liveInjuryRoll,liveResolveInjury,liveSetTactic,aiMaybeSub,liveBench,liveResult,liveApplyEnergy,liveMaxSubs,liveReg,liveHalftime,liveDispMin,
     transferFee,transferWindow,transferWindowOpen,transferTick,transferWindowState,transferDayTick,makeOneOffer,aiTransfer,makePlayerOffers,acceptOffer,rejectOffer,
     ensureDays,startGap,matchDay,daysToMatch,dayTick,advanceDay,advanceToNextStop,flushToMatch,setSim,adjustWageCap,
     toggleLoanList,acceptLoanOffer,loanInList,loanInPlayer,loanInOk,squadRefLevel,returnLoans,trainingInjuryTick,

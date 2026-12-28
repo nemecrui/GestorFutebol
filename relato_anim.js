@@ -41,10 +41,11 @@ function relatoAnimType(kind, branch){
 /* folclore (frases sem desfecho): escolhe animação pela frase. null = só texto */
 function relatoFolcloreAnim(lines){
   const t=(Array.isArray(lines)?lines.join(" "):String(lines||"")).toLowerCase();
-  if(/\bc[ãa]o\b|cachorr/.test(t)) return "dog";
-  if(/galinha/.test(t)) return "chicken";
-  if(/pato/.test(t)) return "duck";
-  if(/gaivota|pombo/.test(t)) return "bird";
+  const M=[[/\bc[ãa]o\b|cachorr/,"dog"],[/gaivota|pombo/,"bird"],[/galinha/,"chicken"],[/\bpato\b/,"duck"],[/\bgato\b/,"cat"],[/cabra/,"goat"],[/peregrino/,"pilgrim"],[/turistas/,"tourists"],
+    [/atmosfera/,"airkick"],[/escorrega/,"slipsit"],[/chuteira/,"boot"],[/passe magn/,"passref"],[/avesso/,"inside_out"],[/atacadores/,"laces"],[/tr[êe]s minutos/,"late_celeb"],
+    [/cart[õo]es/,"cards_drop"],[/apito n[ãa]o funciona/,"whistle_fail"],[/leva com a bola/,"ref_hit"],[/\bvar\b|beber um fino/,"var_bar"],[/bandeirada/,"flag_slow"],[/perde o apito/,"whistle_lost"],[/rel[óo]gio/,"ref_watch"],
+    [/bola fura/,"ball_pop"],[/aspersor/,"sprinkler"],[/bandeirola/,"flag_fall"],[/\bhino\b/,"anthem"],[/nevoeiro/,"fog"],[/bon[ée]/,"cap_wind"],[/cachecol/,"scarf"],[/recusa-se a devolv/,"fan_ball"],[/petardo/,"firecracker"]];
+  for(const m of M) if(m[0].test(t)) return m[1];
   return null;
 }
 
@@ -571,6 +572,207 @@ _RA_SCENES.injury=S=>{ const pl=S.fig(S.kitA), md=S.fig(_RA_MEDIC(),{bag:true}),
     cross.setAttribute("transform",`translate(118,${(104+Math.sin(t*5)*2).toFixed(1)}) scale(${(1+Math.sin(t*7)*.08).toFixed(3)})`);
   }; };
 
+/* ---- lesionado a sair do campo: data {name, variant}
+   variant: maca | ambulancia | burro | carrinho | trator | drone  (sorteada se não vier; trator só nos campos pequenos) */
+_RA_SCENES.carry=S=>{ S.noGoal();
+  const d=S.data||{}, E=S.env;
+  let v=d.variant;
+  if(!v){ const opts=[["maca",34],["ambulancia",14],["burro",13],["carrinho",13],["drone",12]]; if(E.ground!=="grande")opts.push(["trator",14]);
+    let tot=opts.reduce((a,o)=>a+o[1],0), r=Math.random()*tot; v=opts[0][0]; for(const o of opts){ if((r-=o[1])<0){ v=o[0]; break; } } }
+  const DUR={maca:6.6,ambulancia:7.2,burro:7.6,carrinho:6.4,trator:7.2,drone:6.6}; S.dur=DUR[v]||6.6;
+  const pg=S.svg.querySelector(".pitch"); _raEl("line",{x1:0,y1:158,x2:300,y2:158,stroke:"#ffffff","stroke-opacity":.6,"stroke-width":1.4},pg);
+  const OL="#0b1020", LY=_RA_P.lying, GY=152, PX=150, PS=.95;
+  const back=_raEl("g",null,S.actors);                       // veículos (atrás do jogador)
+  const mate=S.fig(S.kitA), rf=S.fig(_RA_REF()), pl=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
+  const top=_raEl("g",null,S.actors);                        // à frente do jogador
+  const txt=(s,fs,col)=>{ const e=_raEl("text",{"text-anchor":"middle","font-family":"Arial Black,Arial,sans-serif","font-weight":900,"font-size":fs||9,fill:col||"#facc15",stroke:OL,"stroke-width":2.2,"paint-order":"stroke",opacity:0},S.fx); e.textContent=s; return e; };
+  const show=(e,on,x,y)=>{ e.setAttribute("opacity",on?1:0); if(on)e.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)})`); };
+  // etiqueta com o nome
+  if(d.name){ const g=_raEl("g",null,S.fx); _raEl("rect",{x:6,y:6,width:Math.min(150,30+String(d.name).length*6.2),height:16,rx:8,fill:"#0b1020",opacity:.85},g);
+    const t=_raEl("text",{x:14,y:17.5,"font-family":"Arial,sans-serif","font-weight":800,"font-size":9,fill:"#fff"},g); t.textContent="🤕 "+String(d.name).toUpperCase().slice(0,18); }
+  const lie=(x,y,ex)=>pl.set(x,y,PS,LY,false,ex||0);
+  const writhe=t=>Math.sin(t*14)*1.6;
+  // colega a chamar o banco + árbitro
+  const common=(t,tArr)=>{
+    if(t<tArr) mate.set(72,146,_raDepth(146),t<.9?_RA_P.kneel:_raMixPose(_RA_P.stand,_RA_P.protest,.5+.5*Math.sin(t*9)),t>=.9);
+    else mate.set(72,146,_raDepth(146),_RA_P.hHead,false);
+    rf.set(t<.8?200:_raLerp(200,222,_raSeg(t,.8,1.6)),138,_raDepth(138),t<.8?_RA_P.whistle:(t<1.6?_raRun(t*10,"walkA","walkB"):_RA_P.stand),true);
+  };
+  const SH=_RA_MEDIC;
+  const STAFF=()=>Object.assign(_raKit("#475569","#cbd5e1",31),{shorts:"#334155",socks:"#334155"});
+  const FARM=()=>Object.assign(_raKit("#7c5a3a","#d6c2a0",41),{shorts:"#3f3f46",socks:"#3f3f46"});
+  const hat=(f,col)=>{ _raEl("path",{d:"M-7.4 -1.6 Q0 -10.5 7.4 -2.6 L8.8 -1.4 L-7.8 -.4Z",fill:col||"#3f2a1a",stroke:OL,"stroke-width":.8},f.P.hd); };
+  const wheel=(g,r,col)=>{ const w=_raEl("g",null,g); _raEl("circle",{r,fill:col||"#1f2937",stroke:OL,"stroke-width":1},w); _raEl("circle",{r:r*.45,fill:"#9ca3af"},w); const sp=_raEl("path",{d:`M${-r*.8} 0H${r*.8}M0 ${-r*.8}V${r*.8}`,stroke:"#4b5563","stroke-width":1},w); return w; };
+  const spin=(w,x,y,a)=>w.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${a.toFixed(0)})`);
+
+  /* ---------- MACA com dois maqueiros (às vezes deixam-no cair) ---------- */
+  if(v==="maca"){
+    const m1=S.fig(SH()), m2=S.fig(SH()), drop=Math.random()<.45;
+    const st=_raEl("g",null,S.actors); S.actors.insertBefore(st,pl.g.nextSibling);
+    _raEl("line",{x1:-34,y1:0,x2:34,y2:0,stroke:"#8b5e34","stroke-width":2.2,"stroke-linecap":"round"},st); _raEl("rect",{x:-25,y:-2.4,width:50,height:4,rx:1.2,fill:"#f8fafc",stroke:OL,"stroke-width":.8},st); _raEl("path",{d:"M-6 -1V1.6M-7.3 .3H-4.7",stroke:"#ef4444","stroke-width":1.2},st);
+    const ops=txt("OPS!",11); const tA=2.1, tL=2.7, tU=3.2, tD=4.6;
+    return t=>{ common(t,tA);
+      let cx, sy, rot=0, w1=false, crouch=0, fl=true;
+      if(t<tA){ const u=_raEase(_raSeg(t,.5,tA)); cx=_raLerp(350,124,u); sy=GY-24; }
+      else if(t<tU){ cx=124; crouch=t<tL?_raSeg(t,tA,tA+.25):1-_raSeg(t,tL,tU); sy=GY-24+crouch*18; }
+      else { const u=_raSeg(t,tU,S.dur-.2); cx=124+u*u*.2*0+(t-tU)*62; sy=GY-24+Math.abs(Math.sin(t*9))*1.2; fl=false; w1=true; }
+      const dropping=drop&&t>tD; let du=dropping?_raSeg(t,tD,tD+.35):0;
+      if(dropping){ cx=124+(tD-tU)*62; rot=du*24; }
+      // maqueiros
+      const HOLD={a1:-6,e1:14,a2:6,e2:14}, p1=w1?Object.assign({},_raRun(t*9,"walkA","walkB"),HOLD):(t<tA?Object.assign({},_raRun(t*12),HOLD):_raMixPose(_RA_P.stand,_RA_P.crouch,crouch));
+      const front=cx+(fl?-30:30), rear=cx+(fl?30:-30);
+      if(dropping){ m1.set(front+du*6,GY+2,PS,_raMixPose(p1,_RA_P.faceDn,du),fl); m2.set(rear,GY+2,PS,_raMixPose(_RA_P.stand,_RA_P.hHead,_raSeg(t,tD+.3,tD+.6)),fl); }
+      else { m1.set(front,GY+2,PS,p1,fl); m2.set(rear,GY+2,PS,p1,fl); }
+      st.setAttribute("transform",`translate(${cx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot.toFixed(1)})`);
+      // jogador
+      if(t<tL) lie(PX,GY,writhe(t));
+      else if(!dropping){ const lift=t<tU?0:1; lie(cx+26,sy-2.6,t>tU?Math.sin(t*9)*1.5:0);
+        if(t>tU+.6&&!drop){ pl.set(cx+26,sy-2.6,PS,Object.assign({},LY,{a1:150,e1:20}),false); } }
+      else { const u=_raSeg(t,tD,tD+.45); if(u<1) lie(cx+26+u*14,_raLerp(sy-2.6,GY,u*u),u*30);
+        else { const k=_raSeg(t,tD+.8,tD+1.1), x=cx+40+Math.max(0,t-tD-1.1)*80;   // levanta-se e foge ao pé-coxinho
+          pl.set(x,GY-Math.abs(Math.sin(t*12))*5*k,PS,k<1?_raMixPose(LY,_RA_P.stand,k):Object.assign({},_RA_P.walkA,{h2:-60,k2:-100,a1:120,e1:30}),false); } }
+      show(ops,dropping&&du>.4&&t<tD+1.3,cx+44,GY-48-(t-tD)*8);
+    }; }
+
+  /* ---------- AMBULÂNCIA (entra de marcha-atrás, sai de sirene ligada) ---------- */
+  if(v==="ambulancia"){
+    const van=_raEl("g",null,back), body=_raEl("g",null,van);
+    body.innerHTML=`<rect x="0" y="-34" width="60" height="28" rx="3" fill="#f8fafc" stroke="${OL}" stroke-width="1.2"/>
+      <path d="M44 -34 L54 -34 Q62 -32 64 -22 L64 -6 L44 -6Z" fill="#f8fafc" stroke="${OL}" stroke-width="1.2"/><path d="M48 -31 L54 -31 Q60 -29 61 -22 L48 -22Z" fill="#93c5fd" stroke="${OL}" stroke-width=".8"/>
+      <rect x="0" y="-20" width="64" height="4" fill="#ef4444"/><rect x="0" y="-16" width="64" height="2" fill="#facc15"/>
+      <rect x="18" y="-31" width="12" height="9" rx="1" fill="#fff" stroke="#ef4444" stroke-width=".8"/><path d="M24 -29.5V-23.5M21 -26.5H27" stroke="#ef4444" stroke-width="2"/>`;
+    const light=_raEl("rect",{x:34,y:-38,width:8,height:4,rx:1.5,fill:"#3b82f6",stroke:OL,"stroke-width":.7},van);
+    const door=_raEl("rect",{x:0,y:-33,width:4,height:26,fill:"#e5e7eb",stroke:OL,"stroke-width":.8},van);
+    const w1=wheel(van,5.4), w2=wheel(van,5.4);
+    const p1=S.fig(SH()), p2=S.fig(SH());
+    const bip=txt("BIP BIP",8,"#ffffff"), nino=txt("NI-NOO!",10,"#60a5fa");
+    const tA=2.4, tO=2.7, tL=3.3, tIn=4.0, tC=4.4, VY=GY-6;
+    return t=>{ common(t,tA);
+      let vx; if(t<tA){ const u=_raOut(_raSeg(t,.4,tA)); vx=_raLerp(330,156,u); } else if(t<tC+.2) vx=156; else vx=156+Math.pow(t-tC-.2,2)*55+(t-tC-.2)*20;
+      van.setAttribute("transform",`translate(${vx.toFixed(1)},${VY}) scale(1.3)`);
+      spin(w1,12,-5,-vx*4); spin(w2,52,-5,-vx*4);
+      light.setAttribute("fill",Math.floor(t*6)%2?"#3b82f6":"#ef4444");
+      const dOpen=_raSeg(t,tO-.2,tO)*(1-_raSeg(t,tC-.2,tC)); door.setAttribute("x",(-dOpen*16).toFixed(1));
+      show(bip,t>.5&&t<tA&&Math.floor(t*4)%2===0,vx+40,VY-56); show(nino,t>tC+.3,vx+42,VY-58-Math.sin(t*8)*2);
+      // paramédicos: saem pela porta de trás, levantam o jogador e entram
+      [p1,p2].forEach((p,i)=>{ const hx=i?PX+6:PX-58;
+        if(t<tO||t>tIn+.15){ p.g.setAttribute("visibility","hidden"); return; } p.g.setAttribute("visibility","visible");
+        if(t<tL){ const u=_raSeg(t,tO,tL-.2); p.set(_raLerp(vx+4,hx,u),GY+3,PS,u<1?_raRun(t*12,"walkA","walkB"):_RA_P.crouch,true); }
+        else { const u=_raSeg(t,tL+.15,tIn); p.set(_raLerp(hx,vx+8,u),GY+3,PS,u<1?_raMixPose(_RA_P.crouch,_RA_P.walkA,.6):_RA_P.stand,i===0?false:false); } });
+      if(t<tL+.15) lie(PX,GY,writhe(t));
+      else if(t<tIn){ const u=_raSeg(t,tL+.15,tIn); lie(_raLerp(PX,vx+62,u),GY-Math.sin(u*Math.PI)*16-u*8,0); pl.g.setAttribute("visibility","visible"); }
+      else pl.g.setAttribute("visibility","hidden");
+    }; }
+
+  /* ---------- BURRO com atrelado (empaca a meio) ---------- */
+  if(v==="burro"||v==="trator"){
+    const tractor=v==="trator";
+    const rig=_raEl("g",null,back), cart=_raEl("g",null,rig);
+    cart.innerHTML=tractor
+      ?`<rect x="0" y="-22" width="44" height="13" rx="1.5" fill="#b91c1c" stroke="${OL}" stroke-width="1.1"/><path d="M0 -17H44" stroke="#7f1d1d" stroke-width="1"/><line x1="-12" y1="-11" x2="0" y2="-11" stroke="${OL}" stroke-width="2"/>`
+      :`<rect x="0" y="-22" width="38" height="12" rx="1" fill="#a16207" stroke="${OL}" stroke-width="1.1"/><path d="M0 -18H38M0 -14H38" stroke="#713f12" stroke-width=".9"/><line x1="-16" y1="-16" x2="0" y2="-14" stroke="#713f12" stroke-width="1.6"/><line x1="-16" y1="-19" x2="0" y2="-19" stroke="#713f12" stroke-width="1.6"/>`;
+    const cw=wheel(cart,tractor?7:7.5,tractor?"#1f2937":"#78350f");
+    let animal=null, legs=[], head=null, tr=null, rw=null, fw=null, pipe=null;
+    if(!tractor){ animal=_raEl("g",null,rig);
+      legs=[[-10,0],[-6,0],[7,0],[11,0]].map(p=>_raEl("line",{x1:p[0],y1:-14,x2:p[0],y2:0,stroke:"#6b6560","stroke-width":3,"stroke-linecap":"round"},animal));
+      _raEl("path",{d:"M14 -20 Q22 -18 20 -10",fill:"none",stroke:"#5b5550","stroke-width":1.6},animal);
+      _raEl("ellipse",{cx:0,cy:-19,rx:16,ry:8,fill:"#8b8680",stroke:OL,"stroke-width":1.1},animal);
+      head=_raEl("g",null,animal); head.innerHTML=`<path d="M-12 -22 L-20 -34" stroke="#8b8680" stroke-width="8" stroke-linecap="round"/><path d="M-12 -22 L-20 -34" stroke="${OL}" stroke-width="9.4" stroke-linecap="round" opacity=".0"/>
+        <ellipse cx="-24" cy="-34" rx="8" ry="5" fill="#8b8680" stroke="${OL}" stroke-width="1"/><ellipse cx="-30" cy="-33" rx="3.4" ry="3" fill="#d6d3d1" stroke="${OL}" stroke-width=".7"/>
+        <path d="M-19 -38 L-17 -50 L-14 -38Z M-22 -38 L-24 -50 L-19 -38Z" fill="#8b8680" stroke="${OL}" stroke-width=".8"/><circle cx="-24" cy="-36" r="1" fill="${OL}"/>`; }
+    else { tr=_raEl("g",null,rig);
+      tr.innerHTML=`<rect x="-30" y="-26" width="26" height="12" rx="2" fill="#16a34a" stroke="${OL}" stroke-width="1.1"/><rect x="-6" y="-40" width="16" height="24" rx="2" fill="#16a34a" stroke="${OL}" stroke-width="1.1"/>
+        <rect x="-3" y="-37" width="10" height="9" fill="#bae6fd" stroke="${OL}" stroke-width=".7"/><rect x="-24" y="-34" width="3" height="10" fill="#374151"/>`;
+      pipe=[0,1,2,3].map(()=>_raEl("circle",{r:3,fill:"#9ca3af",opacity:0},S.fx));
+      rw=wheel(tr,10,"#1f2937"); fw=wheel(tr,5.5,"#1f2937"); }
+    const farmer=S.fig(FARM()); hat(farmer, tractor?"#15803d":"#3f2a1a");
+    if(tractor){ back.appendChild(farmer.g); }
+    const hiho=txt(tractor?"POUM!":"HIII-ÓÓ!",tractor?12:9,tractor?"#f97316":"#ffffff"), obu=txt(tractor?"":"Ó BURRO!",8,"#fde68a");
+    const tA=2.6, tL=3.4, tGo=3.9, tStop=4.6, tPush=5.0, tBolt=6.0, RY=GY-12;
+    const cartRel=tractor?6:16;             // carro/atrelado à direita do burro/trator
+    const xStop=PX-52-cartRel;               // atrelado por trás do jogador
+    return t=>{ common(t,tA);
+      let rx;
+      if(t<tA){ const u=_raOut(_raSeg(t,.5,tA)); rx=_raLerp(340,xStop,u); }
+      else if(t<tGo) rx=xStop;
+      else if(tractor) rx=xStop-(t-tGo)*30;
+      else if(t<tStop) rx=xStop-(t-tGo)*34;
+      else if(t<tBolt) rx=xStop-(tStop-tGo)*34-_raSeg(t,tPush+.4,tBolt)*4;
+      else rx=xStop-(tStop-tGo)*34-4-Math.pow(t-tBolt,2)*90-(t-tBolt)*30;
+      rig.setAttribute("transform",`translate(${rx.toFixed(1)},${RY})`);
+      const moving=(t>.5&&t<tA)||(t>tGo&&(tractor||t<tStop||t>tBolt));
+      cart.setAttribute("transform",`translate(${cartRel},0)`); spin(cw,cartRel*0+(tractor?34:22),-7,-rx*5);
+      if(!tractor){ legs.forEach((l,i)=>{ const a=moving?Math.sin(t*14+i*1.6)*4:0; l.setAttribute("x2",(+l.getAttribute("x1")+a).toFixed(1)); });
+        const sh=(t>tStop&&t<tBolt)?Math.sin(t*20)*6:0; head.setAttribute("transform",`rotate(${sh.toFixed(1)},-12,-22)`);
+        animal.setAttribute("transform",`translate(0,${(moving?-Math.abs(Math.sin(t*14))*1.2:0).toFixed(1)})`); }
+      else { spin(rw,-6,-10,-rx*3); spin(fw,-26,-5.5,-rx*5.5);
+        const bf=t>tGo+1.1&&t<tGo+1.9; pipe.forEach((c,i)=>{ const ph=((t*1.6+i*.25)%1), on=t>.5;
+          c.setAttribute("opacity",on?((bf?.9:.45)*(1-ph)).toFixed(2):0); c.setAttribute("r",((bf?7:3)+ph*(bf?10:5)).toFixed(1)); c.setAttribute("fill",bf?"#374151":"#9ca3af");
+          c.setAttribute("cx",(rx-22-ph*4).toFixed(1)); c.setAttribute("cy",(RY-36-ph*18).toFixed(1)); });
+        show(hiho,bf&&t<tGo+1.5,rx-14,RY-62); }
+      // condutor
+      if(tractor) farmer.set(rx+2,RY-14,.72,Object.assign({},{L:4,hd:0,a1:60,e1:30,a2:50,e2:40,h1:84,k1:-70,h2:76,k2:-80,dy:13}),true);
+      else if(t<tStop||t>tBolt+.4){ const run=t>tBolt; farmer.set(rx-34,GY-2,_raDepth(GY-2)*1.02,moving?_raRun(t*(run?14:9),run?"runA":"walkA",run?"runB":"walkB"):_RA_P.stand,true); }
+      else farmer.set(rx-36,GY-2,_raDepth(GY-2)*1.02,_raMixPose(_RA_P.stand,{L:-22,hd:-10,a1:80,e1:10,a2:70,e2:16,h1:-20,k1:-6,h2:20,k2:-30},.5+.5*Math.sin(t*7)),true);
+      if(!tractor){ show(hiho,t>tStop+.1&&t<tPush+.4,rx-20,RY-60); show(obu,t>tBolt+.1&&t<S.dur,rx-40+(t-tBolt)*20,GY-60); }
+      // jogador: para o atrelado
+      const cx=rx+cartRel+(tractor?22:19), cy=RY-22;
+      if(t<tL) lie(PX,GY,writhe(t));
+      else { const u=_raSeg(t,tL,tGo); lie(_raLerp(PX,cx+24,u),_raLerp(GY,cy,u)-Math.sin(u*Math.PI)*14,t>tGo?Math.sin(t*10)*1.2:0);
+        if(!tractor&&t>tStop&&t<tBolt) pl.set(cx+24,cy,PS,Object.assign({},LY,{a1:150,e1:30}),false); }
+      // colega empurra o carro quando o burro empaca
+      if(!tractor&&t>tStop){ if(t<tPush) mate.set(_raLerp(72,rx+cartRel+48,_raSeg(t,tStop,tPush)),GY-4,_raDepth(GY-4),_raRun(t*12),true);
+        else if(t<tBolt) mate.set(rx+cartRel+46,GY-4,_raDepth(GY-4),{L:30,hd:-6,a1:82,e1:10,a2:76,e2:14,h1:30,k1:-30,h2:-30,k2:-20},true);
+        else mate.set(rx+cartRel+46+_raSeg(t,tBolt,tBolt+.3)*-8,GY-4,_raDepth(GY-4),_raMixPose(_RA_P.faceDn,_RA_P.faceDn,1),true); }
+    }; }
+
+  /* ---------- CARRINHO DE MÃO (o roupeiro a abanar) ---------- */
+  if(v==="carrinho"){
+    const wb=_raEl("g",null,S.actors); S.actors.appendChild(wb);
+    wb.innerHTML=`<path d="M-22 -18 L10 -18 L4 -6 L-16 -6Z" fill="#f97316" stroke="${OL}" stroke-width="1.1"/><line x1="4" y1="-12" x2="26" y2="-20" stroke="#78350f" stroke-width="2.2" stroke-linecap="round"/><line x1="-6" y1="-6" x2="-4" y2="0" stroke="#374151" stroke-width="1.6"/>`;
+    const ww=wheel(wb,5,"#1f2937"), rp=S.fig(STAFF()); hat(rp,"#1e3a8a");
+    const uff=txt("UFF!",9,"#ffffff");
+    const tA=2.2, tL=2.9, tGo=3.4;
+    return t=>{ common(t,tA);
+      let x; if(t<tA){ const u=_raOut(_raSeg(t,.4,tA)); x=_raLerp(350,PX-70,u); } else if(t<tGo) x=PX-70; else x=PX-70-Math.pow(t-tGo,1.3)*58;
+      const wob=t>tGo?Math.sin(t*11)*7:0, gy=GY+2;
+      wb.setAttribute("transform",`translate(${x.toFixed(1)},${gy}) scale(1.25) rotate(${wob.toFixed(1)},4,-6)`); spin(ww,-22,-5,-x*6);
+      const mv=(t>.4&&t<tA)||t>tGo;
+      rp.set(x+40,gy,PS,Object.assign({},mv?_raRun(t*11,"walkA","walkB"):_RA_P.stand,{a1:62,e1:8,a2:56,e2:10,L:14}),true);
+      show(uff,t>tGo+.6&&Math.floor(t*2)%2===0,x+36,gy-66);
+      if(t<tL) lie(PX,GY,writhe(t));
+      else { const u=_raSeg(t,tL,tGo), sx=x-8, sy=gy-20;
+        if(u<1) lie(_raLerp(PX,sx,u),_raLerp(GY,sy,u)-Math.sin(u*Math.PI)*12,0);
+        else pl.set(sx+4,sy+2,PS,{L:-30,hd:-6,a1:130+Math.sin(t*9)*25,e1:30,a2:150,e2:20,h1:110+Math.sin(t*12)*15,k1:-40,h2:100-Math.sin(t*12)*15,k2:-50,dy:13,rot:wob,mouth:1},true); }
+    }; }
+
+  /* ---------- DRONE (levanta-o pelo calção) ---------- */
+  const dr=_raEl("g",null,S.fx);
+  dr.innerHTML=`<line class="cab" x1="0" y1="0" x2="0" y2="20" stroke="#111827" stroke-width="1"/>
+    <path d="M-22 -2 H22" stroke="#111827" stroke-width="2.4"/><rect x="-9" y="-6" width="18" height="8" rx="3" fill="#e5e7eb" stroke="${OL}" stroke-width="1"/><circle class="led" cx="0" cy="-2" r="1.6" fill="#ef4444"/>
+    <ellipse class="rot" cx="-22" cy="-4" rx="9" ry="1.6" fill="#94a3b8" opacity=".8"/><ellipse class="rot" cx="22" cy="-4" rx="9" ry="1.6" fill="#94a3b8" opacity=".8"/>`;
+  const cab=dr.querySelector(".cab"), rots=[...dr.querySelectorAll(".rot")], led=dr.querySelector(".led");
+  const bz=txt("BZZZZ",8,"#e5e7eb"), ops=txt("OPS!",10);
+  const tA=2.2, tH=2.8, tDip=3.6, tUp=4.2, HANG={L:148,hd:-16,a1:16,e1:12,a2:-8,e2:14,h1:-12,k1:-34,h2:-32,k2:-22,mouth:1};
+  return t=>{ common(t,tA);
+    let x,y; if(t<tA){ const u=_raOut(_raSeg(t,.4,tA)); x=_raLerp(250,PX-22,u); y=_raLerp(-20,92,u); }
+    else if(t<tH){ x=PX-22; y=92; }
+    else if(t<tDip){ const u=_raSeg(t,tH,tDip); x=PX-22+u*20; y=92-u*30+Math.sin(t*20)*1.5; }
+    else if(t<tUp){ const u=_raSeg(t,tDip,tUp); x=PX-2+u*10; y=62+Math.sin(u*Math.PI)*34; }
+    else { const u=t-tUp; x=PX+8+u*u*40+u*30; y=62-u*u*30-u*10; }
+    const sw=Math.sin(t*3)*4;
+    dr.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(t>tH?Math.sin(t*7)*6:0).toFixed(1)})`);
+    rots.forEach((r,i)=>r.setAttribute("rx",(3+Math.abs(Math.sin(t*60+i))*7).toFixed(1))); led.setAttribute("opacity",Math.floor(t*5)%2?1:.3);
+    const hookY=t<tH?_raLerp(20,GY-y-14,_raSeg(t,tA-.3,tA+.3)):(t<tH+.3?_raLerp(GY-y-14,26,_raSeg(t,tH,tH+.3)):26);
+    cab.setAttribute("y2",hookY.toFixed(1));
+    show(bz,t>.4,x,y-12-Math.sin(t*6)*2);
+    if(t<tH) lie(PX,GY,writhe(t));
+    else { const k=_raSeg(t,tH,tH+.35), hx=x, hy=y+26, py=Math.min(GY-2,hy+29*PS);
+      if(k<1) pl.set(_raLerp(PX-26,hx,k),_raLerp(GY,py,k),PS,_raMixPose(LY,HANG,k),false,0);
+      else pl.set(hx,py,PS,Object.assign({},HANG,{a1:t>tUp?150+Math.sin(t*12)*25:16+Math.sin(t*8)*14,h1:-12+Math.sin(t*9)*14,h2:-32-Math.sin(t*9)*14}),false,sw); }
+    show(ops,t>tDip+.25&&t<tUp+.2,x+20,GY-40);
+  }; };
+
 /* ---- novas cenas: amarelo, fora de jogo, substituição, canto, murro do GR, bloqueio ---- */
 _RA_SCENES.yellow=S=>{ const rf=S.fig(_RA_REF(),{card:"#facc15"}), pl=S.fig(S.kitA), vt=S.fig(S.kitB);
   return t=>{
@@ -603,9 +805,18 @@ _RA_SCENES.sub=S=>{ S.noGoal();
   const d=S.data||{}, angry=!!d.angry, prop=d.prop==="cooler"?"cooler":"bottle";
   S.dur=angry?5.8:5.2;
   const pg=S.svg.querySelector(".pitch"); _raEl("line",{x1:0,y1:156,x2:300,y2:156,stroke:"#ffffff","stroke-opacity":.7,"stroke-width":1.6},pg);
-  const dug=_raEl("g",null,pg); dug.innerHTML=`<path d="M196 98 Q246 88 296 98 L296 102 Q246 92 196 102Z" fill="#cbd5e1" stroke="#0b1020" stroke-width="1"/><rect x="200" y="100" width="92" height="30" fill="#bfdbfe" opacity=".28" stroke="#94a3b8" stroke-width="1"/><rect x="204" y="118" width="84" height="5" rx="1" fill="#1f2937"/>`;
-  const SIT={L:-4,hd:0,a1:30,e1:40,a2:25,e2:50,h1:90,k1:-90,h2:84,k2:-88,dy:14};
-  [214,236,258].forEach((x,i)=>_raFigure(dug,_raKit(S.kitA.c1,S.kitA.c2)).set(x,130,.62,SIT,i%2===0));
+  // banco de suplentes: cobertura, parede do fundo e cadeiras; suplentes sentados com poses variadas
+  const seatC=_raMix(S.kitA.c1,"#1f2937",.35), SXS=[212,232,252,274];
+  const dug=_raEl("g",null,pg); dug.innerHTML=`<path d="M196 98 Q246 88 296 98 L296 102 Q246 92 196 102Z" fill="#cbd5e1" stroke="#0b1020" stroke-width="1"/>
+    <rect x="200" y="101" width="92" height="29" fill="#475569" opacity=".55"/><rect x="200" y="101" width="92" height="29" fill="#bfdbfe" opacity=".16" stroke="#94a3b8" stroke-width="1"/>
+    ${SXS.map(x=>`<rect x="${x+1}" y="108" width="8" height="12.5" rx="2" fill="${seatC}" stroke="#0b1020" stroke-width=".6"/><rect x="${x-6}" y="119.4" width="15" height="2.6" rx="1" fill="${seatC}" stroke="#0b1020" stroke-width=".6"/><rect x="${x+1}" y="122" width="1.4" height="7.5" fill="#334155"/>`).join("")}`;
+  const SITS=[
+    {L:6, hd:4, a1:18,e1:62, a2:12,e2:66, h1:80,k1:-74,h2:72,k2:-80,dy:13},     // descontraído, mãos nos joelhos
+    {L:24,hd:10,a1:12,e1:78, a2:6, e2:84, h1:82,k1:-70,h2:74,k2:-84,dy:13},     // inclinado, cotovelos nos joelhos
+    {L:-2,hd:-2,a1:14,e1:100,a2:10,e2:106,h1:84,k1:-80,h2:70,k2:-62,dy:13},     // braços cruzados
+    {L:-12,hd:-6,a1:-34,e1:22,a2:-28,e2:26,h1:86,k1:-64,h2:80,k2:-90,dy:13}];   // recostado, mãos no banco
+  const SIT=SITS[0];
+  const subs=SXS.slice(0,3).map((x,i)=>({x,f:_raFigure(dug,_raKit(S.kitA.c1,S.kitA.c2)),p:SITS[[1,2,3][i]],ph:i*1.7}));
   _raEl("rect",{x:196,y:128,width:100,height:2,fill:"#0b1020",opacity:.4},dug);
   const of=S.fig(_RA_REF()), pout=S.fig(S.kitA), pin=S.fig(_raKit(S.kitA.c1,S.kitA.c2));
   // placa do 4.º árbitro
@@ -628,6 +839,8 @@ _RA_SCENES.sub=S=>{ S.noGoal();
   const HIGH={L:2,hd:-6,a1:158,e1:6,a2:10,e2:20,h1:6,k1:-2,h2:-6,k2:-2,mouth:1};
   const tKick=4.0;
   return t=>{
+    // suplentes: respiram, viram a cabeça para o lance
+    subs.forEach(b=>b.f.set(b.x,129.6,.62,Object.assign({},b.p,{hd:b.p.hd+Math.sin(t*1.3+b.ph)*5,L:b.p.L+Math.sin(t*2+b.ph)*1.2}),true));
     // 4.º árbitro com a placa no ar
     of.set(150,150,1,_RA_P.card,false);
     const up=_raOut(_raSeg(t,.15,.9)); g.setAttribute("transform",`translate(${150+4},${(150-50-12*up).toFixed(1)}) scale(1.7)`); g.setAttribute("opacity",Math.min(1,t*3).toFixed(2));
@@ -640,8 +853,8 @@ _RA_SCENES.sub=S=>{ S.noGoal();
     if(!angry){
       if(t<2.6){ const u=_raEase(_raSeg(t,.3,2.6)); pout.set(_raLerp(28,128,u),_raLerp(138,150,u),_raLerp(.86,1,u),_raRun(t*8,"walkA","walkB"),false); }
       else if(t<3.1) pout.set(128,150,1,HIGH,false);
-      else if(t<4.6){ const u=_raEase(_raSeg(t,3.1,4.6)); pout.set(_raLerp(128,280,u),_raLerp(150,130,u),_raLerp(1,.62,u),_raRun(t*8,"walkA","walkB"),false); }
-      else pout.set(280,130,.62,SIT,false);
+      else if(t<4.6){ const u=_raEase(_raSeg(t,3.1,4.6)); pout.set(_raLerp(128,SXS[3],u),_raLerp(150,129.6,u),_raLerp(1,.62,u),_raRun(t*8,"walkA","walkB"),false); }
+      else pout.set(SXS[3],129.6,.62,SIT,true);
       pr.setAttribute("transform",`translate(${PX},${PY})`);
     } else {
       const fl=FLAIL[Math.floor(t*3)%3];
@@ -725,6 +938,423 @@ _RA_SCENES.bird=S=>{ const kp=S.fig(S.kitK), ball=S.ball(); const g=_raEl("g",nu
   return t=>{ g.setAttribute("transform",`translate(214,${(G_.top-6-Math.abs(Math.sin(t*3))*1.5).toFixed(1)})`); wing.setAttribute("transform",`rotate(${(Math.sin(t*(t>1.6?30:3))*(t>1.6?30:8)).toFixed(0)})`);
     kp.set(214,G_.gy,_raDepth(G_.gy),t<1.4?_RA_P.stand:_RA_P.whistle,true); if(t>1.6){ g.setAttribute("transform",`translate(${(214+(t-1.6)*90).toFixed(1)},${(G_.top-6-(t-1.6)*50).toFixed(1)})`); }
     ball.set(_raLerp(20,180,_raSeg(t,0,2.8)),146,4.4,150,t*500); }; };
+
+/* ================= INSÓLITOS (folclore + lances insólitos) ================= */
+/* utilitários das cenas insólitas */
+function _raTxt(S,s,fs,col,layer){ const e=_raEl("text",{"text-anchor":"middle","font-family":"Arial Black,Arial,sans-serif","font-weight":900,"font-size":fs||9,fill:col||"#facc15",stroke:"#0b1020","stroke-width":2.2,"paint-order":"stroke",opacity:0},layer||S.fx); e.textContent=s;
+  return { e, show(on,x,y,sc){ e.setAttribute("opacity",on?1:0); if(on)e.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(sc||1).toFixed(2)})`); } }; }
+function _raBub(S,s,fs){ const g=_raEl("g",{opacity:0},S.fx), w=Math.max(34,String(s).length*(fs||6.4)*.62+12);
+  g.innerHTML=`<rect x="${-w/2}" y="-14" width="${w}" height="14" rx="7" fill="#fff" stroke="#0b1020" stroke-width="1"/><path d="M-4 -.6 L0 6 L4 -.6Z" fill="#fff" stroke="#0b1020" stroke-width="1"/><rect x="-5" y="-2" width="10" height="2.6" fill="#fff"/>`;
+  const t=_raEl("text",{x:0,y:-4.4,"text-anchor":"middle","font-family":"Arial,sans-serif","font-weight":800,"font-size":fs||6.4,fill:"#0b1020"},g); t.textContent=s;
+  return { g, show(on,x,y){ g.setAttribute("opacity",on?1:0); if(on)g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)})`); } }; }
+const _raPo=(b,o)=>Object.assign({},typeof b==="string"?_RA_P[b]:b,o||{});
+const _RA_CIV=(c1,c2,sh)=>Object.assign(_raKit(c1,c2||c1,Math.floor(Math.random()*999)),{shorts:sh||"#334155",socks:sh||"#334155"});
+const _RA_COACH=()=>Object.assign(_raKit("#1f2937","#94a3b8",5),{shorts:"#1f2937",socks:"#1f2937"});
+function _raDogArt(parent,col){ const g=_raEl("g",null,parent); col=col||"#a06a3c";
+  g.innerHTML=`<g class="dT"><path d="M0 2 q-14 -6 -20 -14" fill="none" stroke="${_raMix(col,"#000",.15)}" stroke-width="6" stroke-linecap="round"/></g>
+    <ellipse cx="14" cy="6" rx="22" ry="11" fill="${col}" stroke="#0b1020" stroke-width="1.2"/><circle cx="36" cy="-2" r="10" fill="${col}" stroke="#0b1020" stroke-width="1.2"/>
+    <path d="M30 -10 l-3 -9 8 5 Z" fill="${_raMix(col,"#000",.15)}"/><circle cx="41" cy="-3" r="1.7" fill="#0b1020"/><path d="M46 0 l7 -1 -6 4 Z" fill="#0b1020"/>
+    ${[2,12,22,30].map((x,i)=>`<rect x="${x}" y="14" width="5" height="15" rx="2" fill="${_raMix(col,"#000",.15)}"/>`).join("")}`;
+  const legs=[...g.querySelectorAll("rect")], tail=g.querySelector(".dT");
+  return { g, set(x,y,s,t,run,flip){ g.setAttribute("transform",`translate(${x.toFixed(1)},${(y-(run?Math.abs(Math.sin(t*14))*3:0)).toFixed(1)}) scale(${((flip?-1:1)*s).toFixed(3)},${s.toFixed(3)})`);
+    legs.forEach((l,i)=>l.setAttribute("transform",`rotate(${(run?Math.sin(t*28+(i%2)*Math.PI)*24:0).toFixed(0)} ${l.getAttribute("x")} 14)`)); tail.setAttribute("transform",`rotate(${(Math.sin(t*30)*16).toFixed(0)})`); } }; }
+function _raChickenArt(parent){ const g=_raEl("g",null,parent);
+  g.innerHTML=`<path d="M-2 3 q-10 -3 -14 3 q9 2 14 -3Z" fill="#e7ddc7"/><ellipse cx="0" cy="4" rx="15" ry="11" fill="#f6f0e2" stroke="#0b1020" stroke-width="1.5"/>
+    <circle cx="11" cy="-6" r="7" fill="#f6f0e2" stroke="#0b1020" stroke-width="1.5"/><path d="M8 -12 q3 -5 6 -1 q3 -4 4 1" fill="#ef4444"/><path d="M17 -6 l7 1 -6 3 Z" fill="#f2a200"/><circle cx="13" cy="-7" r="1.3" fill="#0b1020"/>
+    <line x1="-3" y1="14" x2="-3" y2="22" stroke="#f2a200" stroke-width="2"/><line x1="5" y1="14" x2="5" y2="22" stroke="#f2a200" stroke-width="2"/>`;
+  return { g, set(x,y,s,t,flip){ g.setAttribute("transform",`translate(${x.toFixed(1)},${(y-Math.abs(Math.sin(t*16))*2).toFixed(1)}) scale(${((flip?-1:1)*s).toFixed(3)},${s.toFixed(3)}) rotate(${(Math.sin(t*20)*6).toFixed(0)})`); } }; }
+function _raGullArt(parent){ const g=_raEl("g",null,parent);
+  g.innerHTML=`<ellipse cx="0" cy="0" rx="9" ry="6" fill="#f1f5f9" stroke="#0b1020" stroke-width="1"/><circle cx="8" cy="-4" r="4" fill="#f1f5f9" stroke="#0b1020" stroke-width="1"/><path d="M11 -4 l5 -1 -4 3 Z" fill="#f2c200"/><circle cx="8.6" cy="-4.6" r="1" fill="#0b1020"/><path class="w" d="M-4 -1 q-8 -6 -12 1 q7 2 12 -1Z" fill="#94a3b8"/><line x1="-1" y1="5" x2="-1" y2="9" stroke="#f2a200" stroke-width="1.2"/><line x1="2" y1="5" x2="2" y2="9" stroke="#f2a200" stroke-width="1.2"/>`;
+  const w=g.querySelector(".w");
+  return { g, set(x,y,flap,t){ g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)})`); w.setAttribute("transform",`rotate(${(Math.sin(t*(flap?30:3))*(flap?32:8)).toFixed(0)})`); } }; }
+function _raPuddle(S,x,y,rx,layer){ const g=_raEl("g",null,layer||S.actors); _raEl("ellipse",{cx:x,cy:y,rx,ry:rx*.22,fill:"#2a6cc9",opacity:.5},g); const rip=_raEl("ellipse",{cx:x,cy:y,rx:rx*.6,ry:rx*.13,fill:"none",stroke:"#93c5fd","stroke-width":1.2},g);
+  return { g, tick(t){ const u=(t%1.2)/1.2; rip.setAttribute("rx",(rx*(.3+u*.7)).toFixed(1)); rip.setAttribute("ry",(rx*.22*(.3+u*.7)).toFixed(1)); rip.setAttribute("opacity",(.8*(1-u)).toFixed(2)); } }; }
+function _raDrops(S,n,col){ return Array.from({length:n},()=>({e:_raEl("circle",{r:1.1,fill:col||"#93c5fd",opacity:0},S.fx),a:Math.random()*Math.PI,v:30+Math.random()*50,o:Math.random()})); }
+function _raSplash(drops,t,t0,x,y){ drops.forEach(d=>{ const u=t-t0; if(u<0||u>.8){ d.e.setAttribute("opacity",0); return; } d.e.setAttribute("opacity",(1-u/.8).toFixed(2)); d.e.setAttribute("cx",(x+Math.cos(d.a)*d.v*u).toFixed(1)); d.e.setAttribute("cy",(y-Math.sin(d.a)*d.v*u+60*u*u).toFixed(1)); }); }
+function _raSide(S){ S.noGoal(); const pg=S.svg.querySelector(".pitch"); _raEl("line",{x1:0,y1:156,x2:300,y2:156,stroke:"#ffffff","stroke-opacity":.6,"stroke-width":1.4},pg); return pg; }
+
+/* ---------- LANCES INSÓLITOS (decidem o lance) ---------- */
+// golo: o GR fica a olhar para a gaivota no travessão
+_RA_SCENES.l_seagull_goal=S=>{ const tgt=[176+Math.random()*10,88]; const gull=_raGullArt(S.front); const hm=_raTxt(S,"?",11,"#ffffff");
+  S.dur=3.2;
+  return _raShotScene(S,{tgt, dur:.4, lift:30, kReach:0,
+    keeper:(kp,t,kx,ky,ks)=>kp.set(kx+12,ky,ks,_raPo("stand",{hd:-38,a1:20,a2:-14}),false),
+    after:(sh,t,x,y)=>{ if(t<1.3)sh.set(x,y,.95,_raMixPose(_RA_P.kick,_RA_P.stand,_raSeg(t,.9,1.2)),false); else sh.set(x-(t-1.3)*30,y-Math.abs(Math.sin(t*9))*3,.95,_raMixPose(_RA_P.runB,_RA_P.armsUp,_raSeg(t,1.3,1.5)),true); },
+    fx:(t,tg)=>{ const fly=t>tg+.25; gull.set(fly?240+(t-tg-.25)*70:240,fly?G_.top-10-(t-tg-.25)*50:G_.top-9-Math.abs(Math.sin(t*3))*1.4,fly,t); hm.show(t>.3&&t<tg+.6,229,G_.top+10-Math.sin(t*5)*1.5); S.goalFx(t,tg,tgt); } }); };
+// golo olímpico com vento: a bola faz uma curva impossível
+_RA_SCENES.l_wind_goal=S=>{ const tk=S.fig(S.kitA), kp=S.fig(S.kitK), df=S.fig(S.kitB), ball=S.ball(); S.dur=3.4;
+  const flag=_raEl("g",null,S.actors); _raEl("line",{x1:292,y1:132,x2:292,y2:114,stroke:"#f8fafc","stroke-width":1.2},flag); const cl=_raEl("path",{fill:"#facc15"},flag);
+  const winds=Array.from({length:9},(_,i)=>({e:_raEl("path",{fill:"none",stroke:"#ffffff","stroke-width":1.3,"stroke-linecap":"round",opacity:0},S.fx),y:30+i*12,o:i*.37}));
+  const vt=_raTxt(S,"VENTO!",11,"#e0f2fe"), tgt=[158,84];
+  return t=>{ const tK=.6;
+    winds.forEach(w=>{ const u=((t*.9+w.o)%1), x=320-u*360; w.e.setAttribute("d",`M${x} ${w.y} q12 -5 24 0 t24 0`); w.e.setAttribute("opacity",(Math.sin(u*Math.PI)*.55).toFixed(2)); });
+    const fw=Math.sin(t*20)*2; cl.setAttribute("d",`M292 114 l${-9+fw} 3 ${9-fw} 3z`);
+    tk.set(_raLerp(298,286,_raSeg(t,0,tK)),146,.95,t<tK-.1?_raRun(t*14):_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.08,tK+.05))),true);
+    df.set(196,132,_raDepth(132),t<1.3?_RA_P.kReady:_RA_P.hHead,true);
+    if(t<1.25) kp.set(232,G_.gy,_raDepth(G_.gy),_RA_P.kReady,true); else { const u=_raOut(_raSeg(t,1.25,1.55)); kp.set(232-30*u,G_.gy-6*Math.sin(u*3),_raDepth(G_.gy),_raMixPose(_RA_P.kReady,_RA_P.kDive,u),true,60*u); }
+    if(t<tK) ball.set(289,144,4.2,146,0);
+    else if(t<1.55){ const u=_raSeg(t,tK,1.55), p=_raBez([289,144],[330,-10],tgt,u); ball.set(p[0],p[1],_raLerp(4.2,3,u),_raLerp(146,G_.gy,u),t*900); ball.trail(true); }
+    else { ball.trail(false); ball.set(tgt[0]+4,Math.min(G_.gy-3,tgt[1]+(t-1.55)*40),3,G_.gy,0); }
+    vt.show(t>.8&&t<1.8,90,60,1+Math.sin(t*10)*.05); S.goalFx(t,1.55,tgt); }; };
+// golo: atraso trava na poça e o avançado agradece
+_RA_SCENES.l_slip_goal=S=>{ const df=S.fig(S.kitB), kp=S.fig(S.kitK), st=S.fig(S.kitA), ball=S.ball(); S.dur=3.4;
+  const pd=_raPuddle(S,190,138,26); S.actors.insertBefore(pd.g,S.actors.firstChild); const dr=_raDrops(S,10), spl=_raTxt(S,"SPLASH!",9,"#93c5fd"), tgt=[214,98];
+  return t=>{ pd.tick(t);
+    df.set(110,146,.95,t<.35?_raMixPose(_RA_P.kickBk,_RA_P.kick,_raSeg(t,.15,.3)):(t<1.3?_RA_P.stand:_RA_P.hHead),false);
+    kp.set(230,G_.gy+4,_raDepth(G_.gy+4),t<1.1?_raPo("stand",{a1:60,a2:-40,e1:20}):_RA_P.hHead,true);
+    const sx=t<.9?_raLerp(40,120,t/.9):(t<1.55?_raLerp(120,178,_raSeg(t,.9,1.55)):178);
+    st.set(sx,150,.95,t<1.5?_raRun(t*15):(t<1.8?_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,1.5,1.62))):_raMixPose(_RA_P.kick,_RA_P.armsUp,_raSeg(t,1.9,2.2))),false);
+    if(t<.3) ball.set(124,142,4.4,146,0);
+    else if(t<1.0){ const u=_raOut(_raSeg(t,.3,1.0)); ball.set(_raLerp(124,192,u),_raLerp(142,134,u),4.2,138,t*500*(1-u)); }
+    else if(t<1.6) ball.set(192,134,4.2,138,0);
+    else if(t<1.9){ const u=_raSeg(t,1.6,1.9); ball.set(_raLerp(192,tgt[0],u),_raLerp(134,tgt[1],u),_raLerp(4.2,3,u),_raLerp(138,G_.gy,u),t*900); ball.trail(true); }
+    else { ball.trail(false); ball.set(tgt[0],Math.min(G_.gy-3,tgt[1]+(t-1.9)*40),3,G_.gy,0); }
+    _raSplash(dr,t,1.0,192,136); spl.show(t>1&&t<1.5,192,120); S.goalFx(t,1.9,tgt); }; };
+// golo pastelão: ressalta em três pés e entra
+_RA_SCENES.l_pinball_goal=S=>{ const a1=S.fig(S.kitA), a2=S.fig(_raKit(S.kitA.c1,S.kitA.c2)), d1=S.fig(S.kitB), d2=S.fig(_raKit(S.kitB.c1,S.kitB.c2)), kp=S.fig(S.kitK), ball=S.ball(); S.dur=3.4;
+  const pts=[[60,40],[176,132],[206,126],[188,140],[222,130],[240,96]], T=[0,.7,.95,1.2,1.45,1.7]; const tocs=[1,2,3,4].map(()=>_raTxt(S,"TOC!",7,"#ffffff"));
+  const P=[[170,134,false],[214,128,true],[182,142,false],[228,132,true]];
+  return t=>{ [a1,d1,a2,d2].forEach((f,i)=>{ const p=P[i], hit=t>T[i+1]-.08&&t<T[i+1]+.12; const j=Math.max(0,Math.sin(_raSeg(t,.55+i*.1,1.0+i*.1)*Math.PI))*8;
+      f.set(p[0],p[1]-j,_raDepth(p[1]),hit?_RA_P.kick:(t>1.9?(i%2?_RA_P.hHead:_RA_P.armsUp):(j>2?_RA_P.header:_RA_P.kReady)),p[2]); });
+    kp.set(234,G_.gy,_raDepth(G_.gy),t<1.5?_RA_P.kReady:_raMixPose(_RA_P.kReady,_RA_P.faceDn,_raSeg(t,1.55,1.8)),true);
+    let k=0; while(k<T.length-2&&t>T[k+1])k++;
+    if(t>=T[T.length-1]){ ball.trail(false); ball.set(pts[5][0],Math.min(G_.gy-3,pts[5][1]+(t-T[5])*40),3,G_.gy,0); }
+    else { const u=_raSeg(t,T[k],T[k+1]), a=pts[k], b=pts[k+1], p=k===0?_raBez(a,[120,10],b,u):[_raLerp(a[0],b[0],u),_raLerp(a[1],b[1],u)-Math.sin(u*Math.PI)*8]; ball.set(p[0],p[1],3.8,140,t*1200); ball.trail(k>0); }
+    tocs.forEach((x,i)=>x.show(t>T[i+1]&&t<T[i+1]+.35,pts[i+1][0],pts[i+1][1]-16-(t-T[i+1])*20)); S.goalFx(t,T[5],pts[5]); }; };
+// ocasião perdida: o cão entra e leva a bola
+_RA_SCENES.l_dog_miss=S=>{ const st=S.fig(S.kitA), rf=S.fig(_RA_REF()), kp=S.fig(S.kitK), ball=S.ball(), dog=_raDogArt(S.actors); S.dur=3.6; const ao=_raTxt(S,"AU AU!",9,"#ffffff");
+  return t=>{ const tD=1.0, tW=1.35, dx=t<tD?360:_raLerp(330,150,_raSeg(t,tD,1.7));
+    const sx=t<1.4?_raLerp(30,138,t/1.4):138;
+    st.set(sx,150,.95,t<1.4?_raRun(t*15):_raMixPose(_RA_P.stand,_RA_P.hHead,_raSeg(t,1.6,1.9)),false);
+    kp.set(222,G_.gy,_raDepth(G_.gy),t<1.7?_RA_P.kReady:_RA_P.hHead,true);
+    rf.set(96,138,_raDepth(138),t<tW?_raRun(t*8,"walkA","walkB"):_RA_P.whistle,false);
+    if(t<1.75){ dog.set(dx,128,.6,t,true,true); ball.set(sx+12,146,4.4,150,t*600); }
+    else { const u=t-1.75, x=150-u*120; dog.set(x,128,.6,t,true,true); ball.set(x-28,129,3.4,146,0); }   // o cão foge com a bola na boca
+    ao.show(t>1.6&&t<2.6,(t<1.75?dx:150-(t-1.75)*120)-6,104); }; };
+// ocasião perdida: a bola fura no remate
+_RA_SCENES.l_pop_miss=S=>{ const sh=S.fig(S.kitA), kp=S.fig(S.kitK), ball=S.ball(); S.dur=3.2; const pf=_raTxt(S,"PFFFF...",9,"#ffffff");
+  const flat=_raEl("ellipse",{rx:6,ry:1.6,fill:"#f8fafc",stroke:"#0b1020","stroke-width":.9,opacity:0},S.front);
+  return t=>{ const tK=.75;
+    if(t<tK-.12) sh.set(_raLerp(20,104,_raSeg(t,0,tK-.12)),150,.95,_raRun(t*17),false);
+    else if(t<tK+.3) sh.set(104,150,.95,_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.1,tK+.05))),false);
+    else sh.set(104,150,.95,_raMixPose(_RA_P.kick,_RA_P.hHead,_raSeg(t,tK+.4,tK+.7)),false);
+    kp.set(217,G_.gy,_raDepth(G_.gy),t<1.4?_RA_P.kReady:_raPo("armsUp",{mouth:1}),true);
+    if(t<tK){ ball.set(117,146,4.4,150,0); ball.show(true); flat.setAttribute("opacity",0); }
+    else { const u=_raSeg(t,tK,tK+.6); ball.show(u<1); if(u<1)ball.set(117+u*16,146-Math.sin(u*Math.PI)*6,4.4*(1-u*.7),150,0);
+      flat.setAttribute("opacity",u>=1?1:0); flat.setAttribute("cx",134); flat.setAttribute("cy",149); }
+    pf.show(t>tK&&t<tK+1.4,140,128-(t-tK)*6); }; };
+// ocasião perdida: os aspersores disparam no contra-ataque
+_RA_SCENES.l_sprinkler_miss=S=>{ const st=S.fig(S.kitA), df=S.fig(S.kitB), ball=S.ball(); S.dur=3.4;
+  const sp=[70,150,230].map(x=>({x,arcs:Array.from({length:14},()=>({e:_raEl("circle",{r:1.2,fill:"#bfdbfe",opacity:0},S.fx),a:Math.random()*Math.PI,o:Math.random(),v:40+Math.random()*30}))}));
+  const pd=_raPuddle(S,150,147,22); S.actors.insertBefore(pd.g,S.actors.firstChild); const sx=_raTxt(S,"TSSSSS!",9,"#bfdbfe");
+  return t=>{ const tS=.8; pd.tick(t);
+    sp.forEach(s=>s.arcs.forEach(d=>{ if(t<tS){ d.e.setAttribute("opacity",0); return; } const u=((t-tS)*1.4+d.o)%1; d.e.setAttribute("opacity",(1-u).toFixed(2)); d.e.setAttribute("cx",(s.x+Math.cos(d.a)*d.v*u).toFixed(1)); d.e.setAttribute("cy",(148-Math.sin(d.a)*d.v*u*1.1+50*u*u).toFixed(1)); }));
+    const x=t<1.2?_raLerp(30,138,t/1.2):138;
+    if(t<1.2) st.set(x,150,.95,_raRun(t*16),false); else if(t<1.6) st.set(x+(t-1.2)*20,150,.95,_raMixPose(_RA_P.runA,_RA_P.faceDn,_raSeg(t,1.2,1.5)),false); else st.set(146,150,.95,_RA_P.faceDn,false);
+    if(t<1.2) ball.set(x+12,146,4.4,150,t*700); else ball.set(152,146,4.4,150,0);
+    if(t<1.7) df.set(_raLerp(260,166,_raSeg(t,.9,1.7)),146,.95,_raRun(t*14),true);
+    else if(t<2.1) df.set(166,146,.95,_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,1.75,1.9))),true); else df.set(166,146,.95,_RA_P.armsUp,true);
+    if(t>1.9){ const u=_raSeg(t,1.9,2.6); ball.set(_raLerp(152,20,u),146-Math.sin(u*Math.PI)*50,4.4,150,t*-900); }
+    sx.show(t>tS&&t<tS+1.3,150,92); }; };
+// ocasião perdida: a galinha passa à frente e ele atira às couves
+_RA_SCENES.l_chicken_miss=S=>{ const sh=S.fig(S.kitA), kp=S.fig(S.kitK), ball=S.ball(), ck=_raChickenArt(S.front); S.dur=3.2;
+  return t=>{ const tK=.95, cx=_raLerp(250,90,_raSeg(t,.2,2.4));
+    ck.set(cx,140,.7,t,true);
+    if(t<tK-.12) sh.set(_raLerp(30,112,_raSeg(t,0,tK-.12)),150,.95,_raRun(t*16),false);
+    else if(t<tK+.3) sh.set(112,150,.95,_raPo(_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.1,tK+.05))),{hd:30}),false);
+    else sh.set(112,150,.95,_raPo(_raMixPose(_RA_P.kick,_RA_P.stand,_raSeg(t,tK+.3,tK+.6)),{hd:40}),t>1.6);   // fica a olhar para a galinha
+    kp.set(217,G_.gy,_raDepth(G_.gy),t<tK?_RA_P.kReady:_RA_P.stand,true);
+    if(t<tK) ball.set(125,146,4.4,150,0);
+    else { const u=_raSeg(t,tK,tK+.8), p=_raBez([125,146],[200,0],[330,20],u); ball.set(p[0],p[1],_raLerp(4.4,2.4,u),G_.gy,t*900); ball.trail(u<.6); }
+    S.ohh(t,tK+.4); }; };
+
+/* ---------- ÁRBITRO E ASSISTENTE ---------- */
+// cai-lhe o baralho todo de cartões
+_RA_SCENES.cards_drop=S=>{ const rf=S.fig(_RA_REF()), p1=S.fig(S.kitA), p2=S.fig(S.kitB); S.dur=3.4;
+  const cards=Array.from({length:9},(_,i)=>({e:_raEl("rect",{x:-2.4,y:-3.4,width:4.8,height:6.8,rx:.8,fill:i%3===0?"#ef4444":"#facc15",stroke:"#0b1020","stroke-width":.5,opacity:0},S.fx),vx:(Math.random()-.5)*70,vy:-20-Math.random()*30,r:Math.random()*600-300,gx:0}));
+  const ops=_raTxt(S,"UPS...",9,"#ffffff");
+  return t=>{ const tD=.8, rx=160, ry=148;
+    rf.set(rx,ry,.98,t<tD?_raMixPose(_RA_P.stand,_RA_P.card,_raSeg(t,.2,.7)):(t<1.6?_raMixPose(_RA_P.card,_RA_P.hHead,_raSeg(t,tD,tD+.2)):_raMixPose(_RA_P.hHead,_RA_P.crouch,_raSeg(t,1.6,1.9))),true);
+    p1.set(112,146,.95,t<1.1?_RA_P.stand:_raPo("armsUp",{mouth:1}),false); p2.set(206,142,_raDepth(142),t<1.1?_RA_P.protest:_raPo("hHead",{mouth:1}),true);
+    const hd=rf.g._hand1||[0,0];
+    cards.forEach((c,i)=>{ if(t<tD){ c.e.setAttribute("opacity",0); return; } const u=Math.min(t-tD,.9), x=rx-hd[0]*.98+c.vx*u, y=Math.min(ry-1,ry-60+c.vy*u+120*u*u);
+      c.e.setAttribute("opacity",1); c.e.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(c.r*u).toFixed(0)}) scale(1,${y>=ry-1.2?.35:1})`); });
+    ops.show(t>tD+.1&&t<tD+1.2,rx,ry-74); }; };
+// o apito não funciona: fff... fff... PRIIIII!
+_RA_SCENES.whistle_fail=S=>{ const rf=S.fig(_RA_REF()), p1=S.fig(S.kitA), p2=S.fig(S.kitB); S.dur=3.6;
+  const f1=_raTxt(S,"fff...",8,"#e5e7eb"), f2=_raTxt(S,"ffff...",8,"#e5e7eb"), pr=_raTxt(S,"PRIIIIII!",13,"#facc15");
+  return t=>{ const blow=(a)=>t>a&&t<a+.5;
+    const puff=blow(.4)||blow(1.2)||blow(2.0);
+    rf.set(150,148,1,_raPo(puff?_RA_P.whistle:_RA_P.stand,{hd:puff?-6:0}),true);
+    const loud=t>2.0; p1.set(100,144,.95,loud?_raPo("hHead",{mouth:1}):_RA_P.stand,false); p2.set(206,142,_raDepth(142),loud?_raPo("hHead",{mouth:1}):_RA_P.stand,true);
+    f1.show(blow(.4),126,100-(t-.4)*10); f2.show(blow(1.2),124,98-(t-1.2)*10); pr.show(t>2.0&&t<3.2,150,90,1+Math.sin(t*30)*.06); }; };
+// o árbitro leva com a bola e finge que foi planeado
+_RA_SCENES.ref_hit=S=>{ const df=S.fig(S.kitB), rf=S.fig(_RA_REF()), ball=S.ball(); S.dur=3.4; const bk=_raTxt(S,"TOINC!",11,"#facc15"), st=_raTxt(S,"✦",9,"#facc15");
+  return t=>{ const tK=.6, tH=.95, rx=176, ry=146;
+    df.set(96,148,.95,t<tK?_raRun(t*12):_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.08,tK+.08))),false);
+    if(t<tH) rf.set(rx,ry,.98,_raRun(t*8,"walkA","walkB"),true);
+    else if(t<1.9) rf.set(rx+_raSeg(t,tH,tH+.2)*6,ry,.98,_raPo("stand",{hd:Math.sin(t*14)*16,L:Math.sin(t*9)*6}),true);
+    else rf.set(rx+6,ry,.98,t<2.3?_raMixPose(_RA_P.stand,_RA_P.fist,_raSeg(t,1.9,2.1)):_raPo("fist",{mouth:1}),true);   // "foi de propósito!"
+    if(t<tK) ball.set(110,144,4.4,148,0);
+    else if(t<tH){ const u=_raSeg(t,tK,tH); ball.set(_raLerp(110,rx-4,u),_raLerp(144,ry-56,u),4.4,148,t*900); ball.trail(true); }
+    else { const u=_raSeg(t,tH,tH+.8), p=_raBez([rx-4,ry-56],[rx+40,ry-110],[rx+110,ry-10],u); ball.set(p[0],p[1],4.4,148,t*-700); ball.trail(false); }
+    bk.show(t>tH&&t<tH+.8,rx-6,ry-74); st.show(t>tH&&t<1.9,rx+Math.cos(t*9)*10,ry-62+Math.sin(t*9)*3); }; };
+// VAR? Isto é o distrital: o árbitro vai ao BAR beber um fino
+_RA_SCENES.var_bar=S=>{ _raSide(S); const rf=S.fig(_RA_REF()), p1=S.fig(S.kitA); S.dur=4.4;
+  const bar=_raEl("g",null,S.svg.querySelector(".pitch")); bar.innerHTML=`<rect x="236" y="100" width="54" height="30" fill="#7c2d12" stroke="#0b1020" stroke-width="1"/><rect x="232" y="94" width="62" height="8" rx="2" fill="#dc2626" stroke="#0b1020" stroke-width="1"/>
+    ${[0,1,2,3,4,5].map(i=>`<rect x="${232+i*10.4}" y="94" width="5.2" height="8" fill="#fff"/>`).join("")}<rect x="236" y="116" width="54" height="4" fill="#a16207"/>
+    <rect x="248" y="80" width="30" height="12" rx="2" fill="#0b1020"/><text x="263" y="89.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="8" fill="#facc15">BAR</text>`;
+  const scr=_raEl("rect",{width:22,height:14,rx:1.5,fill:"none",stroke:"#ffffff","stroke-width":1.6,"stroke-dasharray":"70",opacity:0},S.fx);
+  const glass=_raEl("g",{opacity:0},S.actors); glass.innerHTML=`<rect x="-2.4" y="-7" width="4.8" height="7" rx=".8" fill="#fbbf24" stroke="#0b1020" stroke-width=".6"/><rect x="-2.6" y="-8.6" width="5.2" height="2.2" rx="1" fill="#fff"/>`;
+  const vb=_raBub(S,"VAR? Aqui é o BAR!"), sg=_raTxt(S,"SEGUE!",11,"#4ade80");
+  return t=>{ const tGo=1.3, tAt=2.4, tBk=3.0, tBack=3.9;
+    let x=120,pose=_RA_P.stand,flip=false;
+    if(t<1.1){ pose=_raPo("stand",{a1:120+Math.sin(t*6)*30,e1:30,a2:110-Math.sin(t*6)*30,e2:30}); }
+    else if(t<tAt){ const u=_raSeg(t,tGo,tAt); x=_raLerp(120,236,u); pose=u<1?_raRun(t*8,"walkA","walkB"):_RA_P.stand; }
+    else if(t<tBk){ x=236; pose=_raPo("stand",{a1:150,e1:40}); }
+    else { const u=_raSeg(t,tBk,tBack); x=_raLerp(236,130,u); flip=true; pose=_raPo(u<1?_raRun(t*8,"walkA","walkB"):_RA_P.stand,{a1:140,e1:50}); }
+    rf.set(x,150,1,pose,flip);
+    scr.setAttribute("opacity",t>.3&&t<1.1?1:0); scr.setAttribute("x",x-11); scr.setAttribute("y",82); scr.setAttribute("stroke-dashoffset",(70-70*_raSeg(t,.3,.9)).toFixed(0));
+    const h=rf.g._hand1||[0,0], sc=1; glass.setAttribute("opacity",t>tAt+.2?1:0); glass.setAttribute("transform",`translate(${(x+(flip?-1:1)*h[0]*sc).toFixed(1)},${(150+h[1]*sc).toFixed(1)})`);
+    p1.set(70,148,.95,t<tGo?_RA_P.stand:_raPo("protest",{mouth:1}),false);
+    vb.show(t>.5&&t<2.2,x,92); sg.show(t>tBack-.2,150,86,1+Math.sin(t*12)*.05); }; };
+// a bandeirada mais lenta do distrito
+_RA_SCENES.flag_slow=S=>{ _raSide(S); const as=S.fig(_RA_REF(),{flag:true}), p1=S.fig(S.kitA), p2=S.fig(S.kitB); S.dur=4.0;
+  const q1=_raTxt(S,"?",12,"#ffffff"), q2=_raTxt(S,"?",12,"#ffffff"), zz=_raTxt(S,"zZz",8,"#cbd5e1");
+  const snail=_raEl("g",null,S.actors); snail.innerHTML=`<path d="M-8 0 q0 -4 4 -4 l8 0 q3 0 4 2" fill="#d6c2a0" stroke="#0b1020" stroke-width=".7"/><circle cx="-2" cy="-5" r="5" fill="#a16207" stroke="#0b1020" stroke-width=".8"/><path d="M-2 -5 m-2.6 0 a2.6 2.6 0 1 0 2.6 -2.6" fill="none" stroke="#713f12" stroke-width=".8"/><line x1="6" y1="-2" x2="8" y2="-7" stroke="#0b1020" stroke-width=".6"/>`;
+  return t=>{ const u=_raSeg(t,.3,3.4);
+    as.set(60,158,1.05,_raMixPose(_RA_P.stand,_RA_P.card,u),false); as.P.card.setAttribute("opacity",1);
+    p1.set(176,146,.95,t<1.4?_RA_P.stand:_RA_P.protest,true); p2.set(224,142,_raDepth(142),t<2?_RA_P.stand:_raPo("hHead",{mouth:1}),true);
+    q1.show(t>1.2,176,82+Math.sin(t*4)*2); q2.show(t>1.8,224,80+Math.sin(t*4+1)*2); zz.show(t>2.4,40,96-((t*8)%10));
+    snail.setAttribute("transform",`translate(${(20+t*22).toFixed(1)},160)`); }; };   // até o caracol é mais rápido
+// perde o apito no bolso e o jogo continua
+_RA_SCENES.whistle_lost=S=>{ const rf=S.fig(_RA_REF()), a1=S.fig(S.kitA), b1=S.fig(S.kitB), a2=S.fig(_raKit(S.kitA.c1,S.kitA.c2)), ball=S.ball(); S.dur=3.8;
+  const q=_raTxt(S,"?",13,"#ffffff");
+  const pk=[0,1].map(i=>_raEl("rect",{width:5,height:5,rx:1,fill:"#f8fafc",stroke:"#0b1020","stroke-width":.5,opacity:0},S.fx));
+  return t=>{ const search=_raPo("stand",{a1:-14+Math.sin(t*9)*12,e1:60,a2:-10-Math.sin(t*9)*12,e2:62,L:16,hd:24});
+    rf.set(84,150,1,t<.4?_RA_P.whistle:search,false);
+    pk.forEach((p,i)=>{ p.setAttribute("opacity",t>.6?1:0); p.setAttribute("x",80+i*6); p.setAttribute("y",126+Math.sin(t*9+i)*1.5); });
+    // jogo segue no fundo
+    const ph=t%1.8, A=[150,132], B=[220,128], C=[186,140]; const seq=[[A,B],[B,C],[C,A]], k=Math.floor(t/.6)%3, u=(t%.6)/.6, p=[_raLerp(seq[k][0][0],seq[k][1][0],u),_raLerp(seq[k][0][1],seq[k][1][1],u)];
+    a1.set(A[0],A[1]+4,_raDepth(A[1]+4),_raRun(t*8,"walkA","walkB"),false); b1.set(B[0],B[1]+4,_raDepth(B[1]+4),_raRun(t*8+1,"walkA","walkB"),true); a2.set(C[0],C[1]+4,_raDepth(C[1]+4),_raRun(t*8+2,"walkA","walkB"),false);
+    ball.set(p[0],p[1]-Math.sin(u*Math.PI)*6,3.6,p[1]+2,t*500);
+    q.show(t>.7,84,82+Math.sin(t*4)*2); }; };
+// protestos de toda a gente; ele aponta para o relógio
+_RA_SCENES.ref_watch=S=>{ const rf=S.fig(_RA_REF()), ps=[S.fig(S.kitA),S.fig(_raKit(S.kitA.c1,S.kitA.c2)),S.fig(S.kitB)]; S.dur=3.6;
+  const bar=_raEl("g",{opacity:0},S.fx); bar.innerHTML=`<rect x="-30" y="-6" width="60" height="9" rx="3" fill="#0b1020" stroke="#fff" stroke-width=".8"/><rect class="f" x="-28" y="-4" width="56" height="5" rx="2" fill="#22c55e"/><text x="0" y="-9" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="6" fill="#fff">PACIÊNCIA</text>`;
+  const fill=bar.querySelector(".f"), wt=_raTxt(S,"⌚",12,"#ffffff");
+  return t=>{ rf.set(160,148,1,t<.6?_RA_P.stand:_raPo("stand",{a1:95,e1:88,a2:70+Math.sin(t*10)*8,e2:70,hd:-4}),true);
+    const FL=[{a1:150,e1:40,a2:-130,e2:30},{a1:110,e1:80,a2:120,e2:70},{a1:-60,e1:20,a2:160,e2:20}];
+    [[112,148,false],[204,146,true],[134,138,false]].forEach((q,i)=>{ const f=FL[Math.floor(t*4+i)%3]; ps[i].set(q[0]+Math.sin(t*6+i)*2,q[1],_raDepth(q[1]),_raPo("stand",Object.assign({mouth:1},f)),q[2]); });
+    const u=_raSeg(t,.8,2.8); bar.setAttribute("opacity",t>.7?1:0); bar.setAttribute("transform","translate(160,72)"); fill.setAttribute("width",(56*(1-u)).toFixed(1)); fill.setAttribute("fill",u<.5?"#22c55e":u<.8?"#facc15":"#ef4444");
+    wt.show(t>.7,148,96+Math.sin(t*8)); }; };
+
+/* ---------- JOGADORES ---------- */
+// chuto na atmosfera
+_RA_SCENES.airkick=S=>{ const pl=S.fig(S.kitA), ball=S.ball(); S.dur=3.2; const wh=_raTxt(S,"WHOOSH!",10,"#ffffff");
+  return t=>{ const tK=.8;
+    if(t<tK-.12) pl.set(_raLerp(40,120,_raSeg(t,0,tK-.12)),150,1,_raRun(t*16),false);
+    else if(t<tK+.25) pl.set(120,150,1,_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.1,tK+.08))),false,_raSeg(t,tK,tK+.25)*-20);
+    else if(t<1.7) pl.set(120,150,1,_raMixPose(_RA_P.kick,_RA_P.stand,_raSeg(t,tK+.25,tK+.5)),false,_raSeg(t,tK+.25,tK+.5)*0);
+    else pl.set(120,150,1,_raPo("stand",{hd:36,L:18,h1:30,k1:-60,a1:40}),false);    // fica a olhar para o pé
+    ball.set(150+_raSeg(t,1,3)*8,146,4.4,150,t*20);
+    wh.show(t>tK&&t<tK+.7,140,108); }; };
+// escorrega, senta-se e faz de conta
+_RA_SCENES.slipsit=S=>{ const pl=S.fig(S.kitA); S.dur=3.2; const mu=_raTxt(S,"♪ ♫",9,"#ffffff"), sk=_raTxt(S,"ZÁS!",10,"#facc15");
+  const SITG={L:-6,hd:-10,a1:-40,e1:20,a2:-30,e2:20,h1:88,k1:-10,h2:80,k2:-16,dy:24};
+  return t=>{ const tS=.9;
+    if(t<tS) pl.set(_raLerp(30,130,t/tS),150,1,_raRun(t*16),false);
+    else if(t<tS+.25){ const u=_raSeg(t,tS,tS+.25); pl.set(130+u*14,150,1,_raMixPose(_RA_P.runA,{L:-30,hd:-20,a1:150,e1:10,a2:130,e2:10,h1:100,k1:-10,h2:70,k2:-20,dy:10},u),false); }
+    else if(t<1.8) pl.set(144,150,1,SITG,false);
+    else if(t<2.1) pl.set(144,150,1,_raMixPose(SITG,_RA_P.stand,_raSeg(t,1.8,2.1)),false);
+    else pl.set(144,150,1,_raPo("stand",{hd:-14,a1:20,a2:-20,mouth:1}),false);   // assobia para o lado
+    sk.show(t>tS&&t<tS+.6,150,108); mu.show(t>2.2,160,96-Math.sin(t*6)*2); }; };
+// perde a chuteira e continua de meia
+_RA_SCENES.boot=S=>{ const pl=S.fig(S.kitA), ball=S.ball(); S.dur=3.4;
+  const bt=_raEl("g",{opacity:0},S.fx); bt.innerHTML=`<path d="M-5 -2 L3 -2 L6 1 L-5 1Z" fill="#111" stroke="#0b1020" stroke-width=".6"/><path d="M-4 1 l1 1.2 M-1 1 l1 1.2 M2 1 l1 1.2" stroke="#9ca3af" stroke-width=".6"/>`;
+  return t=>{ const tK=.8;
+    if(t<tK-.12) pl.set(_raLerp(30,110,_raSeg(t,0,tK-.12)),150,1,_raRun(t*16),false);
+    else if(t<tK+.2) pl.set(110,150,1,_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.1,tK+.08))),false);
+    else { const u=t-tK-.2; pl.set(110+u*36,150-Math.abs(Math.sin(t*10))*3,1,_raPo(_raRun(t*11),{h1:_raRun(t*11).h1}),false); }
+    const off=t>tK; pl.P.bt1.forEach(e=>e.setAttribute("opacity",off?0:1));
+    if(off){ const u=Math.min(t-tK,1.2), p=_raBez([124,140],[150,40],[200,148],u/1.2); bt.setAttribute("opacity",1); bt.setAttribute("transform",`translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${(u*720).toFixed(0)})`); } else bt.setAttribute("opacity",0);
+    if(t<tK) ball.set(122,146,4.4,150,0); else { const u=_raSeg(t,tK,tK+.5); ball.set(_raLerp(122,320,u),146-Math.sin(u*Math.PI)*20,4.4,150,t*900); } }; };
+// um passe magnífico... para o árbitro
+_RA_SCENES.passref=S=>{ const pl=S.fig(S.kitA), mt=S.fig(_raKit(S.kitA.c1,S.kitA.c2)), rf=S.fig(_RA_REF()), ball=S.ball(); S.dur=3.4; const pf=_raTxt(S,"PASSE PERFEITO!",8,"#4ade80");
+  return t=>{ const tK=.6, tA=1.3;
+    pl.set(70,150,.98,t<tK?_raRun(t*10):(t<1.6?_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.08,tK+.08))):_RA_P.hHead),false);
+    mt.set(250,138,_raDepth(138),t<1.4?_raPo("stand",{a1:120,e1:20}):_raPo("protest",{mouth:1}),true);
+    rf.set(180,146,.98,t<tA?_RA_P.stand:(t<1.8?_raPo("stand",{L:-10,hd:-10}):_raPo("stand",{h1:40,k1:-60})),true);
+    if(t<tK) ball.set(84,146,4.4,150,0);
+    else if(t<tA){ const u=_raSeg(t,tK,tA); ball.set(_raLerp(84,174,u),146-Math.sin(u*Math.PI)*8,4.4,150,t*700); }
+    else { const k=Math.max(0,t-1.8); ball.set(174-k*2,146-Math.abs(Math.sin(k*6))*12*Math.max(0,1-k),4.4,150,0); }   // ainda faz uns toques
+    pf.show(t>tA&&t<2.6,180,84); }; };
+// camisola do avesso
+_RA_SCENES.inside_out=S=>{ const rf=S.fig(_RA_REF()), pl=S.fig(S.kitA); S.dur=3.6; const bb=_raBub(S,"Tens a camisola do avesso!");
+  const tag=_raEl("g",{opacity:0},S.fx); tag.innerHTML=`<rect x="-7" y="-3" width="14" height="22" rx="3" fill="#ffffff" opacity=".38"/><path d="M-5 -2 V18 M5 -2 V18" stroke="#fff" stroke-width=".9" stroke-dasharray="1.6 1.2"/><rect x="-4" y="-1" width="8" height="5" fill="#fff" stroke="#0b1020" stroke-width=".6"/><text x="0" y="2.9" text-anchor="middle" font-family="Arial" font-size="3.6" font-weight="900" fill="#0b1020">XL</text>`;
+  const seams=_raEl("path",{fill:"none",stroke:"#ffffff","stroke-width":.8,"stroke-dasharray":"1.4 1",opacity:0},S.fx), fl=_raEl("rect",{width:300,height:165,fill:"#fff",opacity:0},S.fx);
+  return t=>{ const tF=2.2;
+    rf.set(178,148,1,t<.4?_RA_P.stand:_raPo("stand",{a1:88,e1:6,hd:-4}),true);
+    if(t<1.6) pl.set(130,150,1,_raPo("stand",{hd:20}),true);
+    else if(t<tF) pl.set(130,150,1,_raPo("armsUp",{L:20,hd:30}),true);
+    else pl.set(130,150,1,_raPo("fist",{mouth:1}),true);
+    const inside=t<tF; tag.setAttribute("opacity",inside?1:0); tag.setAttribute("transform",`translate(130.5,${(150-46).toFixed(1)})`);
+    seams.setAttribute("opacity",inside?1:0); seams.setAttribute("d","M124 104 L124 132 M136 104 L136 132");
+    fl.setAttribute("opacity",(t>tF&&t<tF+.2?.5*(1-(t-tF)/.2):0).toFixed(2)); bb.show(t>.4&&t<2,178,86); }; };
+// atacadores com toda a calma do mundo
+_RA_SCENES.laces=S=>{ const pl=S.fig(S.kitA), rf=S.fig(_RA_REF()), mt=S.fig(S.kitB); S.dur=3.6; const zz=_raTxt(S,"⏳",11,"#ffffff");
+  return t=>{ pl.set(130,150,1,_raPo("kneel",{a1:60+Math.sin(t*5)*10,e1:60,a2:50-Math.sin(t*5)*10,e2:66,hd:24}),false);
+    rf.set(186,148,1,_raPo("stand",{a1:62,e1:108,a2:56,e2:114,h1:t>1.2?Math.max(0,Math.sin(t*10))*14:0}),true);   // braços cruzados, a bater o pé
+    mt.set(232,140,_raDepth(140),_raPo("stand",{a1:-30,e1:90,a2:-30,e2:90}),true);
+    zz.show(t>1,186,90+Math.sin(t*3)*2); }; };
+// festeja um golo que estava fora de jogo há três minutos
+_RA_SCENES.late_celeb=S=>{ _raSide(S); const pl=S.fig(S.kitA), as=S.fig(_RA_REF(),{flag:true}), m1=S.fig(_raKit(S.kitA.c1,S.kitA.c2)), m2=S.fig(S.kitB); S.dur=3.8;
+  const tx=_raTxt(S,"3 MINUTOS DEPOIS...",8,"#ffffff"), fj=_raTxt(S,"FORA DE JOGO",9,"#facc15");
+  return t=>{ const x=t<1.6?_raLerp(260,120,t/1.6):120;
+    pl.set(x,148-(t<1.6?0:0),1,t<1.6?_raRun(t*14,"plane","planeB"):(t<2.1?_raMixPose(_RA_P.plane,_RA_P.slide,_raSeg(t,1.6,1.8)):_raMixPose(_RA_P.slide,_RA_P.hHead,_raSeg(t,2.6,2.9))),true);
+    as.set(40,158,1.05,t<1.9?_RA_P.stand:_RA_P.card,false); as.P.card.setAttribute("opacity",1);
+    m1.set(200,138,_raDepth(138),_raPo("stand",{a1:-30,e1:90,a2:-30,e2:90}),true); m2.set(170,134,_raDepth(134),_raPo("stand",{hd:-10}),false);
+    tx.show(t<1.6,150,28); fj.show(t>2,40,96); }; };
+
+/* ---------- AMBIENTE ---------- */
+// a bola fura no meio do lance
+_RA_SCENES.ball_pop=S=>{ const a=S.fig(S.kitA), b=S.fig(S.kitB), ball=S.ball(); S.dur=3.2; const ps=_raTxt(S,"PSSSHHH...",9,"#ffffff");
+  const flat=_raEl("ellipse",{rx:6.5,ry:1.6,fill:"#f8fafc",stroke:"#0b1020","stroke-width":.9,opacity:0},S.front);
+  return t=>{ const tP=.9;
+    a.set(t<tP?_raLerp(40,128,t/tP):128,150,.98,t<tP?_raRun(t*15):_raPo("stand",{hd:24,L:10}),false);
+    b.set(t<tP?_raLerp(280,186,t/tP):186,146,.96,t<tP?_raRun(t*15):_raPo("hHead",{mouth:1}),true);
+    const u=_raSeg(t,tP,tP+.7); ball.show(u<1); if(u<1)ball.set(156,146-Math.sin(u*9)*3*(1-u),4.4*(1-u*.65),150,u*200);
+    flat.setAttribute("opacity",u>=1?1:0); flat.setAttribute("cx",156); flat.setAttribute("cy",149.4);
+    ps.show(t>tP&&t<tP+1.6,156,118-(t-tP)*6); }; };
+// os aspersores ligam-se sozinhos: banho geral
+_RA_SCENES.sprinkler=S=>{ const ps=[S.fig(S.kitA),S.fig(S.kitB),S.fig(_raKit(S.kitA.c1,S.kitA.c2))]; S.dur=3.4; S.noGoal();
+  const heads=[60,150,240].map(x=>({x,e:_raEl("rect",{x:x-2,y:144,width:4,height:5,rx:1,fill:"#475569"},S.actors),arcs:Array.from({length:18},()=>({e:_raEl("circle",{r:1.2,fill:"#bfdbfe",opacity:0},S.fx),a:Math.random()*Math.PI,o:Math.random(),v:40+Math.random()*40}))}));
+  const ai=_raTxt(S,"AAAH!",10,"#ffffff");
+  return t=>{ const tS=.4;
+    heads.forEach(h=>h.arcs.forEach(d=>{ if(t<tS){ d.e.setAttribute("opacity",0); return; } const u=((t-tS)*1.5+d.o)%1; d.e.setAttribute("opacity",(1-u).toFixed(2)); d.e.setAttribute("cx",(h.x+Math.cos(d.a+t)*d.v*u).toFixed(1)); d.e.setAttribute("cy",(146-Math.sin(d.a)*d.v*u*1.2+60*u*u).toFixed(1)); }));
+    [[40,150],[180,146],[120,138]].forEach((q,i)=>{ const run=t>.7, x=q[0]+(run?Math.sin(t*2+i*2)*40:0), fl=run&&Math.cos(t*2+i*2)<0;
+      ps[i].set(x,q[1],_raDepth(q[1])*1.02,run?_raPo(_raRun(t*14+i),{a1:160,e1:150,a2:150,e2:156,mouth:1}):_RA_P.stand,fl); });
+    ai.show(t>.8&&t<2.2,150,80); }; };
+// a bandeirola cai e ninguém sabe de quem é a culpa
+_RA_SCENES.flag_fall=S=>{ S.noGoal(); const p1=S.fig(S.kitA), p2=S.fig(S.kitB); S.dur=3.4;
+  const fl=_raEl("g",null,S.actors); _raEl("line",{x1:0,y1:0,x2:0,y2:-22,stroke:"#f8fafc","stroke-width":1.4},fl); const cl=_raEl("path",{fill:"#facc15",stroke:"#0b1020","stroke-width":.4},fl);
+  const qq=_raTxt(S,"?!",11,"#ffffff"), pf=_raTxt(S,"PLOC",8,"#e5e7eb");
+  return t=>{ const tF=.6, r=t<tF?Math.sin(t*20)*3:Math.min(90,Math.pow(_raSeg(t,tF,tF+.5),2)*90);
+    fl.setAttribute("transform",`translate(150,140) rotate(${r.toFixed(1)})`); cl.setAttribute("d",`M0 -22 l9 3 -9 3z`);
+    const pt=t>1.2;
+    p1.set(110,150,.98,pt?_raPo("stand",{a1:92,e1:4,mouth:1}):_RA_P.stand,false); p2.set(196,148,.98,pt?_raPo("stand",{a1:92,e1:4,mouth:1}):_RA_P.stand,true);   // apontam um para o outro
+    qq.show(t>1.2,150,88+Math.sin(t*5)*2); pf.show(t>tF+.5&&t<tF+1.1,176,132); }; };
+// o altifalante toca o hino de golo da equipa errada
+_RA_SCENES.anthem=S=>{ const ps=[S.fig(S.kitA),S.fig(_raKit(S.kitA.c1,S.kitA.c2))], op=S.fig(S.kitB); S.dur=3.6;
+  const sp=_raEl("g",null,S.front); sp.innerHTML=`<line x1="40" y1="30" x2="40" y2="120" stroke="#475569" stroke-width="2"/><path d="M40 34 l14 -8 v20 l-14 -8z" fill="#9ca3af" stroke="#0b1020" stroke-width="1"/><rect x="34" y="34" width="7" height="6" fill="#6b7280" stroke="#0b1020" stroke-width=".8"/>`;
+  const notes=Array.from({length:7},(_,i)=>({t:_raTxt(S,i%2?"♪":"♫",10,"#ffffff"),o:i*.35})); const gl=_raTxt(S,"GOOOLO!",10,S.kitB.c1);
+  return t=>{ notes.forEach(n=>{ const u=((t+n.o)%1.6)/1.6; n.t.show(t>.2,58+u*80,30-Math.sin(u*Math.PI)*10+u*6,.8+u*.4); });
+    S.rows.forEach((r,i)=>r.setAttribute("transform",`translate(0,${(-Math.abs(Math.sin(t*8+i))*1.6).toFixed(2)})`));
+    ps[0].set(130,150,.98,t<1?_RA_P.stand:_raPo("stand",{hd:-26,a1:-30,e1:90,a2:-30,e2:90}),false); ps[1].set(170,146,.96,t<1.2?_RA_P.stand:_RA_P.hHead,true);
+    op.set(230,140,_raDepth(140),t<.8?_RA_P.stand:_raPo(Math.floor(t*3)%2?"fist":"armsUp",{mouth:1}),true);
+    gl.show(t>.6&&t<2.8,90,58); }; };
+// nevoeiro cerrado: mal se vê a outra baliza
+_RA_SCENES.fog=S=>{ const kp=S.fig(S.kitK), pl=S.fig(S.kitA), ball=S.ball(); S.dur=3.8;
+  const fogs=Array.from({length:10},(_,i)=>_raEl("ellipse",{rx:70+Math.random()*40,ry:16+Math.random()*10,fill:"#e5e7eb",opacity:0},S.fx)); const bb=_raBub(S,"Onde é que está a baliza?");
+  return t=>{ const d=_raSeg(t,.2,2.2);
+    fogs.forEach((f,i)=>{ f.setAttribute("cx",((i*47+t*(8+i%3*5))%420-60).toFixed(1)); f.setAttribute("cy",(40+(i%5)*26).toFixed(0)); f.setAttribute("opacity",(d*(.55+.1*(i%3))).toFixed(2)); });
+    kp.set(217,G_.gy,_raDepth(G_.gy),_raPo("stand",{a1:90,e1:10,hd:-10}),true);
+    pl.set(100,150,.98,_raPo(t<1.4?_raRun(t*10,"walkA","walkB"):"stand",{a1:100,e1:20,hd:-6}),false); ball.set(116,146,4.4,150,0);
+    bb.show(t>2,100,86); }; };
+// uma rajada leva o boné do treinador para o meio do campo
+_RA_SCENES.cap_wind=S=>{ _raSide(S); const co=S.fig(_RA_COACH()), pl=S.fig(S.kitA); S.dur=3.6;
+  const cap=_raEl("g",null,S.fx); cap.innerHTML=`<path d="M-5 0 Q0 -6 5 0 Z" fill="#1d4ed8" stroke="#0b1020" stroke-width=".7"/><rect x="2" y="-1" width="6" height="1.6" rx=".8" fill="#1e3a8a"/>`;
+  _raEl("path",{d:"M-6.8 -1.6 Q0 -10 6.8 -2.6 L8.6 -1.4 L-7.4 -.4Z",fill:"#1d4ed8",stroke:"#0b1020","stroke-width":.8,class:"hat"},co.P.hd); const hat=co.P.hd.querySelector(".hat");
+  const winds=Array.from({length:7},(_,i)=>({e:_raEl("path",{fill:"none",stroke:"#fff","stroke-width":1.2,"stroke-linecap":"round",opacity:0},S.fx),y:70+i*12,o:i*.31}));
+  return t=>{ const tW=.6;
+    winds.forEach(w=>{ const u=((t*1.1+w.o)%1), x=-40+u*360; w.e.setAttribute("d",`M${x} ${w.y} q10 -4 20 0 t20 0`); w.e.setAttribute("opacity",(Math.sin(u*Math.PI)*.5).toFixed(2)); });
+    hat.setAttribute("opacity",t<tW?1:0);
+    if(t>=tW){ const u=Math.min(1,(t-tW)/1.6), p=_raBez([60,92],[120,40],[190,146],u); cap.setAttribute("opacity",1); cap.setAttribute("transform",`translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${(u*900*(1-u*.6)).toFixed(0)}) scale(1.6)`); } else cap.setAttribute("opacity",0);
+    if(t<tW) co.set(60,150,1,_raPo("stand",{a1:70,e1:60}),false);
+    else if(t<.9) co.set(60,150,1,_raPo("hHead",{mouth:1}),false);
+    else { const u=_raSeg(t,.9,2.4); co.set(_raLerp(60,176,u),150,1,u<1?_raPo(_raRun(t*14),{a1:150,e1:30}):_RA_P.crouch,false); }
+    pl.set(230,142,_raDepth(142),t<1.6?_RA_P.stand:_raPo("armsUp",{mouth:1}),true); }; };
+// um adepto atira o cachecol e o jogador devolve-o a sorrir
+_RA_SCENES.scarf=S=>{ const pl=S.fig(S.kitA); S.dur=3.6; const c1=S.kitA.c1, c2=S.kitA.c2;
+  const sc=_raEl("g",null,S.fx); sc.innerHTML=[0,1,2,3,4,5].map(i=>`<rect x="${-12+i*4}" y="-1.6" width="4" height="3.2" fill="${i%2?c2:c1}"/>`).join("")+`<rect x="-12" y="-1.6" width="24" height="3.2" fill="none" stroke="#0b1020" stroke-width=".5"/>`;
+  const ht=_raTxt(S,"♥",11,"#f43f5e");
+  return t=>{ let p,r=0;
+    if(t<1.1){ const u=t/1.1; p=_raBez([90,40],[110,0],[150,138],u); r=u*500; }
+    else if(t<1.7) p=[150,138];
+    else if(t<2.0){ p=[154,108]; }
+    else { const u=_raSeg(t,2.0,2.9); p=_raBez([154,108],[130,10],[90,46],u); r=-u*500; }
+    sc.setAttribute("transform",`translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${r.toFixed(0)}) scale(1.7)`); sc.setAttribute("opacity",t<2.9?1:0);
+    pl.set(t<1.1?_raLerp(200,160,t/1.1):160,150,1,t<1.1?_raRun(t*10,"walkA","walkB"):(t<1.7?_RA_P.crouch:(t<2.1?_raPo("fist",{mouth:1}):_raPo("armsUp",{mouth:1}))),true);
+    if(t>2) S.rows.forEach((rw,i)=>rw.setAttribute("transform",`translate(0,${(-Math.abs(Math.sin(t*9+i))*1.8).toFixed(2)})`));
+    ht.show(t>2.2&&t<3.4,170,90-(t-2.2)*10); }; };
+// a bola vai para a bancada e o adepto não a devolve
+_RA_SCENES.fan_ball=S=>{ const pl=S.fig(S.kitA), ball=S.ball(); S.dur=3.8;
+  const fan=_raEl("g",null,S.fx); fan.innerHTML=`<circle cx="0" cy="0" r="6" fill="#f97316" stroke="#0b1020" stroke-width=".8"/><circle cx="0" cy="-8" r="4" fill="#f1c7a5" stroke="#0b1020" stroke-width=".8"/><path d="M-3 -11 q3 -3 6 0" fill="#3b2516"/>`;
+  const arms=[0,1].map(()=>_raEl("line",{stroke:"#f1c7a5","stroke-width":2,"stroke-linecap":"round"},fan)); const bb=_raBub(S,"É minha!"), pb=_raBub(S,"Dá cá a bola!");
+  return t=>{ const tK=.5, tC=1.3, fx=176, fy=50, hug=t>tC;
+    pl.set(140,150,1,t<tK+.3?_raMixPose(_RA_P.kickBk,_RA_P.kick,_raOut(_raSeg(t,tK-.1,tK+.05))):_raPo("protest",{a1:Math.floor(t*3)%2?150:70,mouth:1}),false);
+    fan.setAttribute("transform",`translate(${fx},${(fy-(hug?Math.abs(Math.sin(t*8))*2:0)).toFixed(1)})`);
+    arms[0].setAttribute("x1",-4); arms[0].setAttribute("y1",-2); arms[0].setAttribute("x2",hug?-1:-9); arms[0].setAttribute("y2",hug?-3:-12);
+    arms[1].setAttribute("x1",4); arms[1].setAttribute("y1",-2); arms[1].setAttribute("x2",hug?1:9); arms[1].setAttribute("y2",hug?-3:-12);
+    if(t<tK) ball.set(152,146,4.4,150,0);
+    else if(t<tC){ const u=_raSeg(t,tK,tC), p=_raBez([152,146],[170,10],[fx,fy-12],u); ball.set(p[0],p[1],_raLerp(4.4,3.2,u),150,t*900); }
+    else ball.set(fx,fy-2,3.2,150,0);
+    bb.show(t>1.7,fx,fy-16); pb.show(t>2.4,140,92); }; };
+// rebenta um petardo: susto geral
+_RA_SCENES.firecracker=S=>{ const ps=[S.fig(S.kitA),S.fig(S.kitB)], rf=S.fig(_RA_REF()); S.dur=3.2;
+  const smoke=Array.from({length:6},()=>_raEl("circle",{r:6,fill:"#9ca3af",opacity:0},S.fx)); const pm=_raTxt(S,"PUM!",14,"#f97316");
+  return t=>{ const tB=.7, u=t-tB;
+    if(u>0&&u<.15)S.flash.setAttribute("opacity",(.5*(1-u/.15)).toFixed(2)); else S.flash.setAttribute("opacity",0);
+    smoke.forEach((s,i)=>{ if(u<0){ s.setAttribute("opacity",0); return; } s.setAttribute("opacity",Math.max(0,.7-u*.3).toFixed(2)); s.setAttribute("r",(6+u*10+i).toFixed(1)); s.setAttribute("cx",(230+Math.cos(i)*u*14).toFixed(1)); s.setAttribute("cy",(40-u*12+Math.sin(i)*6).toFixed(1)); });
+    const jump=u>0&&u<.5?Math.sin(u/.5*Math.PI)*12:0;
+    ps[0].set(110,150-jump,.98,u>0?_raPo(u<1.2?"hHead":"stand",{mouth:1}):_RA_P.stand,false);
+    ps[1].set(190,146-jump,.96,u>0?(u<1.2?_RA_P.crouch:_RA_P.stand):_RA_P.stand,true);
+    rf.set(150,140-jump*1.2,_raDepth(140),u>0&&u<1.2?_raPo("armsUp",{mouth:1}):_RA_P.stand,true);
+    pm.show(u>0&&u<1,230,40,1+u*.4); }; };
+
+/* ---------- ANIMAIS E INVASÕES ---------- */
+// um gato passeia junto à linha como se pagasse bilhete
+_RA_SCENES.cat=S=>{ _raSide(S); const pl=S.fig(S.kitA); S.dur=3.6;
+  const cat=_raEl("g",null,S.actors); cat.innerHTML=`<path class="tl" d="M-10 -6 q-8 -10 -2 -18" fill="none" stroke="#374151" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="0" cy="-7" rx="11" ry="5.5" fill="#4b5563" stroke="#0b1020" stroke-width="1"/>
+    <circle cx="11" cy="-12" r="5" fill="#4b5563" stroke="#0b1020" stroke-width="1"/><path d="M8 -16 l1 -5 3 4z M12 -16 l2 -5 2 5z" fill="#4b5563" stroke="#0b1020" stroke-width=".6"/><circle cx="13" cy="-12.5" r=".9" fill="#facc15"/>
+    ${[-7,-3,4,8].map(x=>`<rect class="lg" x="${x}" y="-3" width="2.2" height="7" rx="1" fill="#374151"/>`).join("")}`;
+  const legs=[...cat.querySelectorAll(".lg")], tl=cat.querySelector(".tl"); const mi=_raTxt(S,"miau",8,"#ffffff");
+  return t=>{ const x=_raLerp(-20,320,t/S.dur); cat.setAttribute("transform",`translate(${x.toFixed(1)},160)`);
+    legs.forEach((l,i)=>l.setAttribute("transform",`rotate(${(Math.sin(t*8+(i%2)*Math.PI)*16).toFixed(0)} ${l.getAttribute("x")} -3)`)); tl.setAttribute("transform",`rotate(${(Math.sin(t*3)*10).toFixed(0)} -10 -6)`);
+    pl.set(170,146,.98,_raPo("stand",{hd:20}),x<170); mi.show(Math.floor(t*1.2)%2===0&&t>.5,x+14,138); }; };
+// uma cabra fugida do monte inspeciona a baliza
+_RA_SCENES.goat=S=>{ const kp=S.fig(S.kitK); S.dur=3.8;
+  const g=_raEl("g",null,S.actors); g.innerHTML=`<ellipse cx="0" cy="-10" rx="13" ry="7" fill="#f5f5f4" stroke="#0b1020" stroke-width="1"/><path d="M10 -14 l8 -6 l4 2 l-2 6 l-6 2z" fill="#f5f5f4" stroke="#0b1020" stroke-width="1"/>
+    <path d="M17 -20 q-2 -7 -7 -8 M19 -20 q0 -7 -4 -9" fill="none" stroke="#78716c" stroke-width="1.4"/><path d="M21 -12 l1 5" stroke="#d6d3d1" stroke-width="1.6"/><circle cx="18" cy="-17" r=".9" fill="#0b1020"/>
+    ${[-8,-4,5,9].map(x=>`<rect class="lg" x="${x}" y="-5" width="2.2" height="9" rx="1" fill="#e7e5e4" stroke="#0b1020" stroke-width=".4"/>`).join("")}`;
+  const legs=[...g.querySelectorAll(".lg")], me=_raTxt(S,"MÉÉÉ!",10,"#ffffff");
+  return t=>{ const tA=1.6, x=t<tA?_raLerp(60,200,t/tA):200, butt=t>2.2&&t<2.6?Math.sin(_raSeg(t,2.2,2.6)*Math.PI)*8:0;
+    g.setAttribute("transform",`translate(${(x+butt).toFixed(1)},${G_.gy+6})`); legs.forEach((l,i)=>l.setAttribute("transform",`rotate(${(t<tA?Math.sin(t*14+(i%2)*Math.PI)*20:0).toFixed(0)} ${l.getAttribute("x")} -5)`));
+    kp.set(250,G_.gy,_raDepth(G_.gy),t<1.2?_RA_P.kReady:(t<2.4?_raPo("stand",{hd:20}):_raPo("hHead",{mouth:1})),true);
+    if(butt>4)S.posts&&S.posts.setAttribute("transform",`translate(${(Math.sin(t*60)*1.2).toFixed(1)},0)`);
+    me.show(t>2.6&&t<3.6,210,G_.gy-34); }; };
+// um peregrino atravessa o relvado a passo de caminhada
+_RA_SCENES.pilgrim=S=>{ _raSide(S); const pg=S.fig(_RA_CIV("#a16207","#fde68a","#57534e")), pl=S.fig(S.kitA), rf=S.fig(_RA_REF()); S.dur=4.0;
+  _raEl("path",{d:"M-6.8 -1.6 Q0 -10.5 6.8 -2.6 L9.6 -1.4 L-8.6 -.4Z",fill:"#d6c2a0",stroke:"#0b1020","stroke-width":.8},pg.P.hd);
+  const pack=_raEl("g",null,S.actors); pack.innerHTML=`<rect x="-6" y="-14" width="9" height="15" rx="2" fill="#15803d" stroke="#0b1020" stroke-width=".8"/><path d="M-3 -9 q2 -3 4 0 q-2 3 -4 0z" fill="#fde68a" stroke="#a16207" stroke-width=".5"/>`;
+  const stick=_raEl("line",{stroke:"#78350f","stroke-width":1.6,"stroke-linecap":"round"},S.actors); const bb=_raBub(S,"Fátima ou Santiago?");
+  return t=>{ const x=_raLerp(-20,330,t/S.dur), y=146;
+    pg.set(x,y,.98,_raRun(t*7,"walkA","walkB"),false);
+    pack.setAttribute("transform",`translate(${(x-5).toFixed(1)},${(y-29).toFixed(1)}) scale(.98)`);
+    const h=pg.g._hand1||[0,0]; stick.setAttribute("x1",(x+h[0]*.98).toFixed(1)); stick.setAttribute("y1",(y+h[1]*.98-8).toFixed(1)); stick.setAttribute("x2",(x+h[0]*.98+2).toFixed(1)); stick.setAttribute("y2",(y+2).toFixed(1));
+    pl.set(200,138,_raDepth(138),_raPo("stand",{hd:x<200?-10:10}),x<200); rf.set(240,142,_raDepth(142),t<1.5?_RA_P.whistle:_raPo("stand",{a1:-30,e1:90,a2:-30,e2:90}),true);
+    bb.show(t>1.4&&t<3.2,x,94); }; };
+// turistas de máquina ao peito fotografam tudo (até o árbitro, que posa)
+_RA_SCENES.tourists=S=>{ const ts=[S.fig(_RA_CIV("#f472b6","#fde047","#e7e5e4")),S.fig(_RA_CIV("#22d3ee","#f97316","#a8a29e")),S.fig(_RA_CIV("#a3e635","#f472b6","#e7e5e4"))], rf=S.fig(_RA_REF()); S.dur=3.8;
+  ts.forEach(f=>_raEl("path",{d:"M-7.4 -1.6 Q0 -10.5 7.4 -2.6 L10.8 -1.4 L-8.6 -.4Z",fill:"#fef3c7",stroke:"#0b1020","stroke-width":.8},f.P.hd));
+  const cams=ts.map(()=>_raEl("rect",{width:5,height:3.6,rx:.8,fill:"#111827",stroke:"#e5e7eb","stroke-width":.5},S.fx));
+  const flashes=ts.map(()=>_raEl("circle",{r:7,fill:"#ffffff",opacity:0},S.fx)); const ch=_raTxt(S,"CLIC!",8,"#ffffff");
+  return t=>{ const X=[90,120,60], Y=[150,142,146];
+    ts.forEach((f,i)=>{ const x=t<1?_raLerp(-30-i*20,X[i],t):X[i]; f.set(x,Y[i],_raDepth(Y[i])*1.02,t<1?_raRun(t*9+i,"walkA","walkB"):_raPo("stand",{a1:96,e1:70,a2:80,e2:80,hd:4}),false);
+      const h=f.g._hand1||[0,0], s=_raDepth(Y[i])*1.02; cams[i].setAttribute("x",(x+h[0]*s-1).toFixed(1)); cams[i].setAttribute("y",(Y[i]+h[1]*s-4).toFixed(1));
+      const fz=t>1.2&&((t*2.2+i*.37)%1)<.12; flashes[i].setAttribute("opacity",fz?.85:0); flashes[i].setAttribute("cx",(x+h[0]*s+3).toFixed(1)); flashes[i].setAttribute("cy",(Y[i]+h[1]*s-2).toFixed(1)); });
+    rf.set(200,146,1,t<1.4?_RA_P.stand:_raPo(Math.floor(t*1.5)%2?"fist":"armsUp",{mouth:1}),true);    // posa sem saber porquê
+    ch.show(t>1.2&&((t*2.2)%1)<.3,120,92); }; };
 
 /* ---------------- API pública ---------------- */
 function relatoAnimSVG(type){ return _RA_SCENES[type]?type:""; }   // compatibilidade: indica se o tipo existe
@@ -831,7 +1461,9 @@ function showGoalScene(host, o){
 }
 
 /* ---------------- ENTRADA EM CAMPO (antes do apito) ----------------
-   Árbitros à frente, as duas equipas saem do túnel em fila, alinham e acenam à bancada.
+   Como nos campos da AF Braga: árbitros e as duas equipas saem pela porta do balneário, passam o portão
+   da vedação e alinham (visitante atrás, casa à frente, árbitros na ponta). Cumprimentos: a equipa da casa
+   passa pela fila do visitante a apertar a mão e cada equipa segue para o seu meio-campo.
    Tifo nas cores da casa nos jogos grandes. Toca para saltar. */
 function showWalkout(host,o){
   o=o||{}; if(!host||(typeof animOn==="function"&&!animOn())){ if(o.onDone)o.onDone(); return false; }
@@ -840,41 +1472,87 @@ function showWalkout(host,o){
   const esc=t=>String(t||"").replace(/[<&>]/g,"");
   const box=document.createElement("div"); box.className="gscene walkout"; box.style.cssText="top:40px;pointer-events:auto;cursor:pointer"; host.appendChild(box);
   const small=E.ground==="muro";
-  let crowd=""; (small?[[64,3,7.6]]:[[30,2.2,5.6],[40,2.4,6],[50,2.6,6.4],[60,2.8,6.8]]).forEach(rw=>{ crowd+=`<g class="wcr">`; for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ if(R()<(small?.6:Math.max(.05,.8-E.crowd)))continue; const away=x>W*.8, c=away?(R()<.7?ak.c1:ak.c2):(R()<.6?hk.c1:(R()<.6?hk.c2:"#e9edf4")), sk=_RA_SKIN[Math.floor(R()*6)];
+  let crowd=""; (small?[[64,3,7.6]]:[[30,2.2,5.6],[40,2.4,6],[50,2.6,6.4],[60,2.8,6.8]]).forEach(rw=>{ crowd+=`<g class="wcr">`; for(let x=96+R()*4;x<W;x+=rw[2]+R()*2){ if(R()<(small?.6:Math.max(.05,.8-E.crowd)))continue; const away=x>W*.8, c=away?(R()<.7?ak.c1:ak.c2):(R()<.6?hk.c1:(R()<.6?hk.c2:"#e9edf4")), sk=_RA_SKIN[Math.floor(R()*6)];
     crowd+=`<circle cx="${x.toFixed(1)}" cy="${rw[0]}" r="${rw[1]}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.05).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>`; } crowd+="</g>"; });
-  let tifo=""; if(o.tifo&&!small){ for(let i=0;i<24;i++){ for(let j=0;j<4;j++){ const x=i*15, y=24+j*10; tifo+=`<rect class="tf" data-k="${i+j}" x="${x}" y="${y}" width="14" height="9" fill="${(i+j)%2?hk.c1:hk.c2}" opacity="0"/>`; } } }
+  let tifo=""; if(o.tifo&&!small){ for(let i=7;i<24;i++){ for(let j=0;j<4;j++){ const x=i*15, y=24+j*10; tifo+=`<rect class="tf" data-k="${i+j}" x="${x}" y="${y}" width="14" height="9" fill="${(i+j)%2?hk.c1:hk.c2}" opacity="0"/>`; } } }
   const sky=E.night?"#070d1d":(E.rain?"#6b7280":(E.clima==="nublado"?"#9aa7b8":"#7cc0f0"));
+  // edifício dos balneários (à esquerda) + vedação com portão
+  const wall=small?"#e7dfcf":"#d9dde3", roof=small?"#a4442c":"#4b5563", lit=E.night?"#fde68a":"#1f2937";
+  const bld=`<g transform="translate(0,94) scale(1.3) translate(0,-94)">
+      <rect x="0" y="40" width="70" height="52" fill="${wall}" stroke="#0b1020" stroke-width="1"/>
+      ${small?`<path d="M-4 42 L35 26 L74 42Z" fill="${roof}" stroke="#0b1020" stroke-width="1"/>`:`<rect x="-2" y="36" width="74" height="6" fill="${roof}" stroke="#0b1020" stroke-width="1"/>`}
+      <rect x="6" y="50" width="12" height="8" fill="${E.night?"#fde68a":"#93c5fd"}" stroke="#0b1020" stroke-width=".8" opacity=".9"/><rect x="52" y="50" width="12" height="8" fill="${E.night?"#fde68a":"#93c5fd"}" stroke="#0b1020" stroke-width=".8" opacity=".9"/>
+      <rect x="20" y="44" width="30" height="7" rx="1" fill="#0b1020"/><text x="35" y="49.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="4.6" fill="#fff">BALNEÁRIOS</text>
+      <rect x="23" y="60" width="24" height="32" fill="#05070c"/><rect x="23" y="60" width="24" height="32" fill="${lit}" opacity="${E.night?.28:.0}"/>
+      <rect class="door" x="23" y="60" width="24" height="32" fill="#7c8696" stroke="#0b1020" stroke-width=".9"/>
+      <rect x="21" y="58" width="28" height="3" fill="#6b7280"/>
+      <rect x="0" y="90" width="72" height="4" fill="#9ca3af"/>
+    </g>`;
+  let rail=`<g class="rail">`; const rY=96, rH=8;
+  [[0,52],[80,W]].forEach(sg=>{ rail+=`<rect x="${sg[0]}" y="${rY}" width="${sg[1]-sg[0]}" height="1.6" fill="#f1f5f9" stroke="#0b1020" stroke-width=".4"/><rect x="${sg[0]}" y="${rY+rH*.55}" width="${sg[1]-sg[0]}" height="1.4" fill="#f1f5f9" stroke="#0b1020" stroke-width=".4"/>`;
+    for(let x=sg[0]+2;x<=sg[1];x+=14) rail+=`<rect x="${x}" y="${rY}" width="1.6" height="${rH}" fill="#e2e8f0" stroke="#0b1020" stroke-width=".3"/>`; });
+  rail+=`<path d="M52 ${rY} L44 ${rY+5} L44 ${rY+rH+3} L52 ${rY+rH}Z" fill="none" stroke="#e2e8f0" stroke-width="1.3"/></g>`;
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="${_RA_NS}">
     <defs><linearGradient id="wsk${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="${_raMix(sky,"#0b1020",.4)}"/></linearGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#wsk${U})"/>
-    ${small?`<g transform="scale(1.2,1.1)">${_raHills(R)}</g><rect y="66" width="${W}" height="10" fill="#d6d3cb"/>`:`<rect y="18" width="${W}" height="58" fill="${E.night?"#141c2e":"#2a3346"}"/>`}
+    ${small?`<g transform="scale(1.2,1.1)">${_raHills(R)}</g><rect x="90" y="66" width="${W}" height="10" fill="#d6d3cb"/>`:`<rect x="90" y="18" width="${W}" height="58" fill="${E.night?"#141c2e":"#2a3346"}"/>`}
     <g class="crowd">${crowd}</g><g class="tifo">${tifo}</g>
-    <rect y="76" width="${W}" height="10" fill="#0b1324"/>
+    <rect x="90" y="76" width="${W}" height="10" fill="#0b1324"/>
     <rect y="86" width="${W}" height="114" fill="${E.key==="sand"?"#b0824c":E.key==="mud"?"#45663a":E.key==="relva_gasta"?"#567f3e":"#1f8040"}"/>
-    ${[0,1,2,3,4].map(i=>`<rect y="${86+i*24}" width="${W}" height="12" fill="#ffffff" opacity=".04"/>`).join("")}
-    <path d="M0 156 L360 156" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>
-    <g><path d="M8 88 L8 128 Q8 108 30 106 Q52 108 52 128 L52 88Z" fill="#111827" stroke="#0b1020"/><rect x="4" y="82" width="52" height="8" rx="2" fill="#374151"/><path d="M12 128 Q12 112 30 110 Q48 112 48 128Z" fill="#05070c"/></g>
-    <g class="actors"></g>
-    <g class="chyron" opacity="0"><rect x="60" y="172" width="240" height="22" rx="5" fill="#0b1020" stroke="#334155"/>
-      <rect x="60" y="172" width="8" height="22" fill="${hk.c1}"/><rect x="292" y="172" width="8" height="22" fill="${ak.c1}"/>
-      <text x="180" y="187" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="10.5" fill="#fff">${esc(o.home&&o.home.short)}  vs  ${esc(o.away&&o.away.short)}${o.label?"  ·  "+esc(o.label):""}</text></g>
-    <text x="352" y="14" text-anchor="end" font-family="Arial,sans-serif" font-weight="700" font-size="8" fill="#fff" opacity=".75">toca para saltar ›</text>
+    <rect y="86" width="${W}" height="14" fill="#000" opacity=".12"/>
+    ${[0,1,2,3,4].map(i=>`<rect y="${100+i*20}" width="${W}" height="10" fill="#ffffff" opacity=".04"/>`).join("")}
+    ${bld}
+    <g class="actB"></g>${rail}<g class="actF"></g>
+    <g class="chyron" opacity="0"><rect x="96" y="4" width="240" height="22" rx="5" fill="#0b1020" stroke="#334155"/>
+      <rect x="96" y="4" width="8" height="22" fill="${hk.c1}"/><rect x="328" y="4" width="8" height="22" fill="${ak.c1}"/>
+      <text x="216" y="19" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="10.5" fill="#fff">${esc(o.home&&o.home.short)}  vs  ${esc(o.away&&o.away.short)}${o.label?"  ·  "+esc(o.label):""}</text></g>
+    <text x="354" y="195" text-anchor="end" font-family="Arial,sans-serif" font-weight="700" font-size="8" fill="#fff" opacity=".75">toca para saltar ›</text>
   </svg>`;
-  const svg=box.querySelector("svg"), act=svg.querySelector(".actors"), rows=[...svg.querySelectorAll(".wcr")], tfs=[...svg.querySelectorAll(".tf")], chy=svg.querySelector(".chyron");
-  const refs=[0,1,2].map(()=>_raFigure(act,_RA_REF()));
-  const aw=Array.from({length:6},()=>_raFigure(act,_raKit(ak.c1,ak.c2))), hm=Array.from({length:6},()=>_raFigure(act,_raKit(hk.c1,hk.c2)));
-  const DUR=3.4; let done=false;
+  const svg=box.querySelector("svg"), actB=svg.querySelector(".actB"), actF=svg.querySelector(".actF"), rows=[...svg.querySelectorAll(".wcr")], tfs=[...svg.querySelectorAll(".tf")], chy=svg.querySelector(".chyron"), door=svg.querySelector(".door");
+  // escala pela profundidade
+  const SC=y=>.5+(y-90)*.0058;
+  const LA=128, LG=137, LH=176;                                   // filas: visitante, corredor dos cumprimentos, casa
+  const slot=i=>286-i*22.6;                                       // 11 lugares por fila (286 → 60)
+  // caminho: porta → portão → fila → lugar (comprimento por arco)
+  const mkPath=(pts)=>{ const L=[0]; for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])); return {pts,L,len:L[L.length-1]}; };
+  const onPath=(P,d)=>{ d=_raClamp(d,0,P.len); let i=1; while(i<P.L.length-1&&P.L[i]<d)i++; const u=(d-P.L[i-1])/((P.L[i]-P.L[i-1])||1), a=P.pts[i-1], b=P.pts[i]; return [_raLerp(a[0],b[0],u),_raLerp(a[1],b[1],u),b[0]<a[0]]; };
+  const actors=[];
+  const add=(kit,lane,sx,t0,v,dx,role,idx)=>{ const f=_raFigure(actB,kit); const ex=Math.min(sx,100), P=mkPath([[45+dx,93],[66,101],[ex,lane],[sx,lane]]);
+    const a={f,kit,lane,sx,t0,v,P,arr:t0+P.len/v,role,idx,ph:R()*6}; actors.push(a); return a; };
+  const refK=_RA_REF();
+  [0,1,2].forEach(i=>add(refK,158,314+i*17,.35+i*.16,112,0,"ref",i));
+  for(let i=0;i<11;i++){ const t0=.9+i*.2;
+    add(i===0?_raKeeperKit([ak.c1,hk.c1]):_raKit(ak.c1,ak.c2),LA,slot(i)+11,t0,96,-4,"away",i);
+    add(i===0?_raKeeperKit([hk.c1,ak.c1,"#facc15"]):_raKit(hk.c1,hk.c2),LH,slot(i),t0+.06,96,4,"home",i); }
+  const TL=Math.max(...actors.map(a=>a.arr))+.15;                 // todos alinhados
+  const TH=TL+.75, VH=140, TEND=TH+(slot(0)+18)/VH;               // cumprimentos
+  const DUR=TEND+.25; let done=false;
   const finish=()=>{ if(done)return; done=true; box.classList.remove("on"); setTimeout(()=>{ try{box.remove();}catch(e){} },260); if(o.onDone)o.onDone(); };
   box.onclick=finish;
+  const SHAKE=(p,k)=>Object.assign({},p,{a1:_raLerp(p.a1,82,k),e1:_raLerp(p.e1,6,k)});
+  const homeX=(a,t)=>a.sx-Math.max(0,t-TH)*VH;
   const frame=t=>{
     rows.forEach((r,i)=>r.setAttribute("transform",`translate(0,${(-Math.abs(Math.sin(t*6+i))*1.6).toFixed(2)})`));
-    tfs.forEach(r=>{ const k=+r.dataset.k; r.setAttribute("opacity",(_raSeg(t,.2+k*.03,.5+k*.03)*.92).toFixed(2)); });
-    const walk=(f,i,y,s,x0,x1,t0,t1,ph)=>{ const u=_raSeg(t,t0,t1); const x=_raLerp(x0,x1,_raEase(u)); if(t<t0){ f.g.setAttribute("visibility","hidden"); return; } f.g.setAttribute("visibility","visible");
-      if(u<1) f.set(x,y,s,_raRun(t*9+ph,"walkA","walkB"),false); else f.set(x,y,s,(Math.floor(t*3+i)%2?_RA_P.fist:_RA_P.stand),false); };
-    refs.forEach((f,i)=>walk(f,i,182,1.05,30,140+i*26,.05+i*.08,1.2+i*.08,i));
-    aw.forEach((f,i)=>walk(f,i,150,.86,30,110+i*32,.35+i*.12,1.9+i*.12,i+1));
-    hm.forEach((f,i)=>walk(f,i,168,.95,30,80+i*36,.25+i*.12,1.8+i*.12,i+2));
-    chy.setAttribute("opacity",_raSeg(t,1.6,1.9).toFixed(2));
+    tfs.forEach(r=>{ const k=+r.dataset.k; r.setAttribute("opacity",(_raSeg(t,TL-1+k*.03,TL-.7+k*.03)*.92).toFixed(2)); });
+    const dOpen=_raSeg(t,.15,.4)*(1-_raSeg(t,TL-.4,TL)); door.setAttribute("width",(24*(1-dOpen*.82)).toFixed(1));
+    const homes=actors.filter(a=>a.role==="home");
+    const vis=[];
+    actors.forEach(a=>{ const f=a.f; if(t<a.t0){ f.g.setAttribute("visibility","hidden"); return; } f.g.setAttribute("visibility","visible");
+      let x,y,flip=false,pose;
+      if(t<a.arr){ const q=onPath(a.P,(t-a.t0)*a.v); x=q[0]; y=q[1]; flip=q[2]; pose=_raRun(t*8.5+a.ph,"walkA","walkB"); }
+      else { x=a.sx; y=a.lane; pose=(t>TL-.1&&t<TH)?((Math.floor(t*2.6+a.idx*.7)%3===0)?_RA_P.fist:_RA_P.stand):_RA_P.stand; }
+      if(t>=TH){
+        if(a.role==="home"){ x=homeX(a,t); y=_raLerp(LH,LG,_raSeg(t,TH,TH+.25)); flip=true;
+          const dmin=Math.min(...actors.filter(b=>b.role==="away").map(b=>Math.abs(b.sx-x-4))); pose=SHAKE(_raRun(t*8.5+a.ph,"walkA","walkB"),_raClamp(1-dmin/11,0,1)); }
+        else if(a.role==="away"){ const lead=homeX(homes[0],t), passed=lead<a.sx-10;
+          if(!passed){ const dmin=Math.min(...homes.map(h=>Math.abs(homeX(h,t)+4-a.sx))); pose=SHAKE(_RA_P.stand,_raClamp(1-dmin/11,0,1)); }
+          else { const tp=TH+(slot(0)-a.sx+10)/VH; x=a.sx+(t-tp)*150; pose=_raRun(t*10+a.ph); } }
+        else if(t>TEND-1.2){ const u=_raSeg(t,TEND-1.2,TEND+.4); x=_raLerp(a.sx,170+a.idx*14,u); flip=true; if(u<1)pose=_raRun(t*8.5+a.ph,"walkA","walkB"); }
+      }
+      f.set(x,y,SC(y),pose,flip); vis.push([y,f.g]);
+    });
+    vis.sort((p,q)=>p[0]-q[0]); vis.forEach(v=>(v[0]<104?actB:actF).appendChild(v[1]));
+    chy.setAttribute("opacity",(_raSeg(t,TL-.2,TL+.2)*(1-_raSeg(t,TH+.2,TH+.5))).toFixed(2));
   };
   frame(0); requestAnimationFrame(()=>box.classList.add("on"));
   let t0=null; const step=ts=>{ if(done||!box.isConnected)return; if(t0==null)t0=ts; const t=(ts-t0)/1000; frame(Math.min(t,DUR)); if(t<DUR)requestAnimationFrame(step); else finish(); };
