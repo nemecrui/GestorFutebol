@@ -166,6 +166,12 @@ async function buildTOTWCard(t){
   _mcFrame(x,S,H);
   x.textAlign="center";
   x.fillStyle="#f2c200"; x.font="800 24px Arial"; _mcSpaced(x,"GESTOR DE FUTEBOL",S/2,90,6);
+  const sp=(typeof totwSponsor==="function")?totwSponsor():null;
+  if(sp){ const li=await _mcLoadImg(sp.logo), lx=S-122, ly=134;               // patrocinador (canto superior direito)
+    x.fillStyle="#cdd8ea"; x.font="700 17px Arial"; x.textAlign="center"; x.fillText("PATROCÍNIO",lx,62);
+    if(li){ x.save(); x.beginPath(); x.arc(lx,ly,50,0,Math.PI*2); x.clip(); x.drawImage(li,lx-50,ly-50,100,100); x.restore(); }
+    x.strokeStyle="rgba(255,255,255,.85)"; x.lineWidth=3; x.beginPath(); x.arc(lx,ly,50,0,Math.PI*2); x.stroke();
+    x.fillStyle="#ffffff"; _mcFit(x,String(sp.nome).toUpperCase(),190,19,"800"); x.fillText(String(sp.nome).toUpperCase(),lx,210); }
   x.fillStyle="#ffffff"; x.font="800 84px Arial"; x.fillText("11 DA JORNADA",S/2,172);
   const sub=((t.div||"")+(t.week?" · JORNADA "+t.week:"")).toUpperCase();
   x.fillStyle="#cdd8ea"; _mcFit(x,sub,900,28,"700"); x.fillText(sub,S/2,218);
@@ -242,7 +248,8 @@ function openTOTW(){
   const extra=`<div class="muted" style="font-size:12px;margin-top:8px">${mine.length
     ? "Do teu clube: <b style=\"color:var(--accent)\">"+mine.map(p=>p.name).join(", ")+"</b>"
     : "Nenhum jogador do teu clube esta jornada — ainda vais lá chegar!"}</div>`;
-  _mcModal("📋 11 DA JORNADA "+t.week,()=>buildTOTWCard(t),"11-da-jornada-gestorfutebol.png","11 da Jornada "+t.week+" · "+(t.div||"")+" · Gestor de Futebol · gestorfutebol.pt",extra);
+  const sp=(typeof totwSponsor==="function")?totwSponsor():null;
+  _mcModal("📋 11 DA JORNADA "+t.week+(sp?" · "+sp.nome.toUpperCase():""),()=>buildTOTWCard(t),"11-da-jornada-gestorfutebol.png","11 da Jornada "+t.week+" · "+(t.div||"")+(sp?" · com "+sp.nome:"")+" · Gestor de Futebol · gestorfutebol.pt",extra);
 }
 
 if(typeof module!=="undefined" && module.exports){ module.exports={ buildMatchCard, buildTOTWCard, mcInfoFromLive, mcInfoFromLast, openMatchCard, openLastMatchCard, openTOTW, hasTOTW }; }

@@ -53,11 +53,12 @@ const MEDIA = [
 function mediaPool(){
   let extra=[];
   try{ if(typeof GAME_DATA!=="undefined" && GAME_DATA && Array.isArray(GAME_DATA.orgaos)) extra=GAME_DATA.orgaos; }catch(e){}
-  const norm=extra.map((o,i)=>({ id:"cfg"+i, nome:o.nome||"Órgão", tipo:o.tipo||"", cor:o.cor||"#f2c200", svg:o.svg||null, logo:o.logo||null, jornalista:o.jornalista||null }))
+  const norm=extra.map((o,i)=>({ id:"cfg"+i, nome:o.nome||"Órgão", tipo:o.tipo||"", cor:o.cor||"#f2c200", svg:o.svg||null, logo:o.logo||null, jornalista:o.jornalista||null, foco:o.foco||null }))
     .filter(o=>o.nome);
   return MEDIA.concat(norm);
 }
-function pickMedia(){ const p=mediaPool(); return p.length? p[Math.floor(Math.random()*p.length)] : null; }
+function pickMedia(noFoco){ let p=mediaPool(); if(noFoco){ const q=p.filter(o=>!o.foco); if(q.length)p=q; } return p.length? p[Math.floor(Math.random()*p.length)] : null; }   // noFoco: exclui órgãos com perguntas próprias
+function mediaFoco(f){ return mediaPool().find(o=>o.foco===f)||null; }
 
 /* HTML do logótipo (svg inline, imagem, ou crachá de iniciais) */
 function orgaoLogoHTML(o,size){ size=size||34; if(!o)return "";

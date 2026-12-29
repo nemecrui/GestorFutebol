@@ -138,10 +138,18 @@ const GAME_DATA = {
          // ou, em alternativa à imagem:
          svg:"<svg ...>...</svg>" }           (logótipo em SVG inline)
      Sem logo nem svg, mostra um crachá com as iniciais na cor "cor". */
+  /* ---- PATROCÍNIOS ----
+     11 da Jornada patrocinado (logo no cartão + mensagem no telemóvel do mister).
+     Pôr ativo:true SÓ depois de o órgão autorizar por escrito o uso do nome e do logo. */
+  patrocinios: {
+    totw: { nome:"Remate Digital", logo:"media/remate_digital.png", ativo:true }   // autorizado por escrito
+  },
+
   orgaos: [
     // { nome:"Correio do Exemplo", tipo:"Jornal", cor:"#c1121f", logo:"media/exemplo.png" }
     { nome:"Grande Área – Rádio Alto Ave", tipo:"Rádio", cor:"#0ea5e9", jornalista:"António Silva", logo:"media/radio_alto_ave.png" },
-	{ nome:"AF Braga | 1ª Divisão Série F", tipo:"Jornal", cor:"#0ea5e9", logo:"media/serie_f.png" }
+	{ nome:"AF Braga | 1ª Divisão Série F", tipo:"Jornal", cor:"#0ea5e9", logo:"media/serie_f.png" },
+	{ nome:"Remate Digital", tipo:"Digital", cor:"#f97316", logo:"media/remate_digital.png", foco:"stats" }   // autorizado por escrito · só faz perguntas de tática e estatística
   ],
 
   /* ---- ARBITRAGEM ----

@@ -650,7 +650,7 @@ function sndRingStop(){ if(_ringIv){ clearInterval(_ringIv); _ringIv=null; } try
 function sndDing(){ const c=_actx(); if(!c)return; const t=c.currentTime+0.02; _marimba(c,1318.5,t,0.12); _marimba(c,1760,t+0.12,0.1); vib(60); }
 /* ---------- 📱 Telemóvel do mister (mensagens · chamadas · vagas) ---------- */
 let _phTab="msg";
-function phoneAv(m,sm){ if(m.gid!=null){ const cl=clubByGid(m.gid); if(cl)return callAvatar(cl,sm); } return avatarIc(m.ic||"👤",sm); }
+function phoneAv(m,sm){ if(m.logo)return `<div class="pcav${sm?" pcsm":""}" style="background:#fff"><img src="${m.logo}" alt="" onerror="this.remove()"></div>`; if(m.gid!=null){ const cl=clubByGid(m.gid); if(cl)return callAvatar(cl,sm); } return avatarIc(m.ic||"👤",sm); }
 function phWhen(at){ if(!at)return ""; return (G&&at.s!==G.season?"Ép. "+at.s+" · ":"")+"J"+(at.w||0); }
 function escH(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
 function phoneHeaderBadge(){ const b=$("#hPhone"); if(!b)return; const n=(G&&typeof phoneUnread==="function")?phoneUnread():0; const i=$("#hPhoneN"); if(i){ i.textContent=n>9?"9+":n; i.classList.toggle("on",n>0); } b.onclick=()=>openPhone(); }
@@ -706,6 +706,7 @@ function openPhone(tab,thread){
     B.querySelectorAll("[data-th]").forEach(r=>r.onclick=()=>draw(r.dataset.th));
     B.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{ const r=phoneAct(+b.dataset.pa,b.dataset.c);
       if(r.joined){ mo.remove(); TAB="home"; render(); window.scrollTo(0,0); toast("✍️ Novo clube: "+me().name); return; }
+      if(r.go&&r.go.totw){ mo.remove(); render(); if(typeof openTOTW==="function")openTOTW(); return; }
       if(r.go&&r.go.market){ mo.remove(); TAB="market"; render(); const p=(G.freeAgents||[]).find(x=>x.id===r.go.pid); if(p&&typeof openScout==="function")openScout(p,{}); return; }
       draw(th); });
     B.querySelectorAll("[data-pcb]").forEach(b=>b.onclick=()=>{ const o=offerList().find(x=>String(x.id)===b.dataset.pcb); if(!o)return; mo.remove(); openCallChat(o,o.st); });

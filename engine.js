@@ -629,6 +629,9 @@ function _pickPressPlayer(c,target){                              // escolhe um 
   const outfield=c.squad.filter(p=>p.pos!=="GR"); const pool=outfield.length?outfield:c.squad.slice();
   if(target==="bench"){ const s=pool.slice().sort((a,b)=>(a.apps||0)-(b.apps||0)); return pick(s.slice(0,Math.max(3,Math.ceil(s.length*0.4)))); }
   if(target==="star"){ const s=pool.slice().sort((a,b)=>_abil(b)-_abil(a)); return pick(s.slice(0,Math.max(3,Math.ceil(s.length*0.35)))); }
+  if(target==="scorer"){ const s=pool.slice().sort((a,b)=>(b.goals||0)-(a.goals||0)||_abil(b)-_abil(a)); return s[0]; }
+  if(target==="rating"){ const av=p=>{ const r=p.ratings||[]; return r.length?r.reduce((s,x)=>s+x,0)/r.length:0; }; const s=pool.filter(p=>(p.apps||0)>0).sort((a,b)=>av(b)-av(a)); return s[0]||pick(pool); }
+  if(target==="cards"){ const s=pool.slice().sort((a,b)=>(b.yc||0)-(a.yc||0)); return s[0]; }
   return pick(pool);
 }
 function _playerStatLine(p){                                      // resumo estatístico da época
@@ -644,11 +647,15 @@ function _buildPressQ(tpl){                                        // resolve pl
   const c=me(), opp=nextOppClub();
   const ctx={ clube:c.name, adv:nextOppName(), rival:(G.rival?G.rival.name:"o rival"),
               tradv:(opp&&opp.coach?lastNameOf(opp.coach):"o adversário") };
+  try{ const d=myDivObj(), I=G.instr||{}; ctx.pos=(sortedTable(d).indexOf(c)+1)+".º"; ctx.gm=c.GF||0; ctx.gs=c.GA||0; ctx.jogos=(c.W||0)+(c.D||0)+(c.L||0);   // números para as perguntas de estatística
+    ctx.form=G.formation||"4-4-2"; ctx.ment={Defensivo:"defensiva",Equilibrado:"equilibrada",Atacante:"atacante"}[G.mentality||"Equilibrado"]||"equilibrada";
+    ctx.pressao={bloco:"bloco baixo",normal:"pressão normal",alta:"pressão alta"}[I.pressao||"normal"]||"pressão normal";
+    ctx.ritmo={cauto:"cauteloso",normal:"normal",rapido:"rápido"}[I.ritmo||"normal"]||"normal"; }catch(e){}
   let targetPid=null, pstat=null;
   const mentions=/\{jogador\}/.test(tpl.q)||(tpl.opts||[]).some(o=>/\{jogador\}/.test(o.label)||(o.rumor&&/\{jogador\}/.test(o.rumor)));
-  if(mentions){ const p=_pickPressPlayer(c,tpl.target); if(p){ ctx.jogador=lastNameOf(p.name); targetPid=p.id; pstat=_playerStatLine(p); } }
+  if(mentions){ const p=_pickPressPlayer(c,tpl.target); if(p){ ctx.jogador=lastNameOf(p.name); targetPid=p.id; pstat=_playerStatLine(p); const g=p.goals||0, y=p.yc||0; ctx.golosj=g+(g===1?" golo":" golos"); ctx.amarelos=y+(y===1?" amarelo":" amarelos"); } }
   const fill=s=>String(s).replace(/\{(\w+)\}/g,(m,k)=>ctx[k]!=null?ctx[k]:m);
-  const orgao=(typeof pickMedia==="function")?pickMedia():null;   // órgão de comunicação que faz a pergunta
+  const orgao=tpl._org||((typeof pickMedia==="function")?pickMedia(true):null);   // órgão de comunicação que faz a pergunta
   return { q:fill(tpl.q), opts:(tpl.opts||[]).map(o=>({label:fill(o.label), fx:o.fx||{}, rumor:o.rumor?fill(o.rumor):null, refctx:!!o.refctx})), targetPid, pstat, orgao, answered:false, choice:null, eff:null };
 }
 function buildPress(when,opts){                                    // conferência com 1 a 4 perguntas
@@ -662,6 +669,8 @@ function buildPress(when,opts){                                    // conferênc
   if((P.tatica||[]).length && Math.random()<0.4)chosen.push(pick(P.tatica));        // + eventual pergunta tática
   if((P.banco||[]).length && Math.random()<0.3)chosen.push(pick(P.banco));          // + eventual pergunta sobre jogador pouco usado
   if(misc.length && Math.random()<0.4)chosen.push(pick(misc));                       // + eventual pergunta inusitada/boato
+  const _rd=(typeof mediaFoco==="function")?mediaFoco("stats"):null;               // órgão de tática/estatística (Remate Digital)
+  if(_rd && (P.stats||[]).length && Math.random()<0.5){ const sq=me().squad||[], pool=P.stats.filter(t=>(!t.min||((me().W||0)+(me().D||0)+(me().L||0))>=t.min) && (t.target!=="scorer"||sq.some(p=>(p.goals||0)>=2)) && (t.target!=="cards"||sq.some(p=>(p.yc||0)>=3))); if(pool.length)chosen.push(Object.assign({},pick(pool),{_org:_rd})); }
   const qs=chosen.map(_buildPressQ); if(!qs.length)return null;
   return { active:true, when, qs };
 }
@@ -1128,8 +1137,14 @@ function buildTOTW(d,matches,week){
     const nm=mineIn.map(x=>x.name.split(" ").slice(-1)[0]);
     const lst=nm.length>1?nm.slice(0,-1).join(", ")+" e "+nm[nm.length-1]:nm[0];
     addNews("📋 11 da Jornada "+week+": "+lst+(mineIn.length>1?" estão":" está")+" na equipa da semana!"+(best&&best.mine?" ⭐ "+best.name+(best.fem?" é a Jogadora da Jornada.":" é o Jogador da Jornada."):""));
+    if(typeof phoneMsg==="function"){                                   // notificação no telemóvel do mister
+      const sp=totwSponsor(), star=best&&best.mine;
+      const txt="Parabéns, mister! "+lst+(mineIn.length>1?" estão":" está")+" no 11 da Jornada "+week+(sp?" do "+sp.nome:"")+"."+(star?" E "+best.name.split(" ").slice(-1)[0]+(best.fem?" é a Jogadora":" é o Jogador")+" da Jornada! ⭐":" 🔥");
+      phoneMsg(sp?"spons:totw":"totw",sp?sp.nome:"11 da Jornada",txt,{ic:"📋",logo:sp?sp.logo:null,ty:"totw",act:[["Ver o 11 da Jornada","v"]]});
+    }
   }
 }
+function totwSponsor(){ try{ const s=GAME_DATA&&GAME_DATA.patrocinios&&GAME_DATA.patrocinios.totw; return (s&&s.ativo&&s.nome)?s:null; }catch(e){ return null; } }
 let SIM=false; function setSim(v){ SIM=!!v; }   // durante a simulação, não geramos perguntas/pedidos/conferências
 function playWeek(preMy){
   const myD=myDivObj(); if(myD.week>=myD.fixtures.length)return;
@@ -1870,6 +1885,7 @@ function phoneAct(id,code){                                        // resposta a
   let out={ok:true};
   if(m.ty==="presL"){ if(code==="a"){ G.board.confidence=clamp(G.board.confidence+3,0,100); reply("Confio. Mas quero ver isso em campo."); }
     else { G.board.confidence=clamp(G.board.confidence+1,0,100); squadMorale(-2); reply("Então fale com eles. Quero ver atitude."); } }
+  else if(m.ty==="totw"){ out.go={totw:true}; }
   else if(m.ty==="capL"){ if(code==="a"){ squadMorale(2); reply("Pode contar comigo, mister. 💪"); } else reply("Combinado, mister."); }
   else if(m.ty==="riv"){ if(code==="a"){ squadMorale(2); if(G.rival)G.rival.mood=(G.rival.mood||0)+1; reply(pick(["Veremos no relvado. 😏","Gosto de quem tem resposta. Até domingo."])); addNews("🗣️ Respondeste à provocação de "+m.from.split(" · ")[0]+". O balneário gostou."); } }
   else if(m.ty==="ag"){ if(code==="a"){ const p=(G.freeAgents||[]).find(x=>x.id===m.pid); if(p)out.go={market:true,pid:p.id}; else reply("Afinal já assinou por outro clube. Fica para a próxima!"); } else reply("Sem problema, fica com o meu contacto."); }
