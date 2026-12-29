@@ -966,16 +966,17 @@ function liveStep(st){
   ["H","A"].forEach(sd=>{ const S=sd==="H"?st.H:st.A; (S.injPend||[]).slice().forEach(q=>{ if(m-q.m>=4){ const r=liveResolveInjury(st,sd,q.pid,"auto"); if(r.sub)out.push(r.sub); else if(r.ev)out.push(r.ev); } }); });   // ninguém tratou: troca automática
   return out;
 }
-/* lesão no jogo ao vivo: ~1 em cada 6-8 jogos por equipa; ~55% obrigam a sair (fica lesionado jornadas), o resto recupera */
+/* lesão no jogo ao vivo: rara (~1 momento a cada ~8-9 jogos, somando as duas equipas); metade obriga a sair, o resto recupera */
+const LIVE_INJ_RATE=0.0006, LIVE_INJ_OUT=0.5;   // probabilidade por equipa e por minuto · fração que obriga a sair
 function liveInjuryRoll(st,side,m,out){
   const S=side==="H"?st.H:st.A, club=side==="H"?st.home:st.away;
   if(m<3||m>=st.maxMin-1||S.line.length<8)return;
-  if(Math.random()>=0.0016*((st.pitch&&st.pitch.injury)||1))return;
+  if(Math.random()>=LIVE_INJ_RATE*((st.pitch&&st.pitch.injury)||1))return;
   const pend=new Set((S.injPend||[]).map(q=>q.pid));
   const cands=S.line.map(id=>club.squad.find(x=>x.id===id)).filter(p=>p&&!pend.has(p.id)); if(!cands.length)return;
   let tot=0; const w=cands.map(p=>{ const f=st.fit[p.id]==null?100:st.fit[p.id]; const x=(GROUP[p.pos]==="GK"?0.4:1)*(1+(100-f)/40+Math.max(0,p.age-29)*0.04); tot+=x; return x; });
   let r=Math.random()*tot, p=cands[0]; for(let i=0;i<cands.length;i++){ if((r-=w[i])<0){ p=cands[i]; break; } }
-  const off=Math.random()<0.55, e={m,side,type:"injury",pid:p.id,out:off};
+  const off=Math.random()<LIVE_INJ_OUT, e={m,side,type:"injury",pid:p.id,out:off};
   if(off){ const wk=Math.max(1,rollInjury()); p.injuredWeeks=Math.max(p.injuredWeeks||0,wk); e.weeks=wk;
     if(!S.injPend)S.injPend=[]; S.injPend.push({pid:p.id,m});
     if(typeof G!=="undefined"&&G&&club===me())addNews("🤕 "+p.name+" lesionou-se durante o jogo ("+injuryLabel(wk)+") — fora "+wk+" jornada"+(wk>1?"s":"")+"."); }
@@ -1029,7 +1030,7 @@ function liveApplyEnergy(st){
       if(full){ const start=(p.energy==null?100:p.energy), endFit=(st.fit[p.id]!=null?st.fit[p.id]:start);
         const loss=Math.round(Math.max(0,start-endFit)*0.35);        // só uma fração do gás gasto vira desgaste persistente
         p.energy=clamp(start-loss,0,100);
-        if((p.injuredWeeks||0)<=0 && endFit<38 && Math.random()<(0.02+(38-endFit)/100*0.05)*0.75*((st.pitch&&st.pitch.injury)||1)){ /* ×0.75: parte das lesões passou para dentro do jogo */ p.injuredWeeks=rollInjury(); if(club===me())addNews("🤕 "+p.name+" lesionou-se ("+injuryLabel(p.injuredWeeks)+") — fora "+p.injuredWeeks+" jornada"+(p.injuredWeeks>1?"s":"")+"."); } }
+        if((p.injuredWeeks||0)<=0 && endFit<38 && Math.random()<(0.02+(38-endFit)/100*0.05)*0.92*((st.pitch&&st.pitch.injury)||1)){ /* ×0.92: uma pequena parte das lesões passou para dentro do jogo */ p.injuredWeeks=rollInjury(); if(club===me())addNews("🤕 "+p.name+" lesionou-se ("+injuryLabel(p.injuredWeeks)+") — fora "+p.injuredWeeks+" jornada"+(p.injuredWeeks>1?"s":"")+"."); } }
     } else if(full){ if((p.injuredWeeks||0)>0){ p.injuredWeeks--; p.energy=clamp((p.energy==null?100:p.energy)+Math.round(recovery(p.age)*0.6),0,100); }
       else { p.energy=clamp((p.energy==null?100:p.energy)+Math.round(recovery(p.age)*2.5),0,100); } }
   }); };
