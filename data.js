@@ -123,7 +123,8 @@ const GAME_DATA = {
 	"AD Esposende": { n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"] },
 	"MJ Póvoa": {n:"Tita", adjuntos:["Hugo Fernandes"] },
 	"GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"] },
-	"CD Maximinense": {n:"Tiago Cerqueira", adjuntos:["João Costa", "Tiago Teixeira"] }
+	"CD Maximinense": {n:"Tiago Cerqueira", adjuntos:["João Costa", "Tiago Teixeira"] },
+	"Os Sandinenses GDRC": {n:"José Faria", adjuntos:["José Ribeiro", "Tiago Silva", "Vítor Machado", "André Maçaira"] }
   },
 
   /* ---- ÓRGÃOS DE COMUNICAÇÃO (conferências de imprensa) ----

@@ -27,6 +27,36 @@
 GAME_DATA.femininas = ["Os Regadinhas"];
 
 GAME_DATA.rosters = {
+  "Os Sandinenses GDRC": [
+    {n:"Luís Vieira", p:"GR", idade:30, pele:2, cabelo:"preto", penteado:"curto", barba:"curta"},
+    {n:"Hugo Abreu", p:"GR", idade:19, pele:2, cabelo:"preto", penteado:"curto", barba:"nenhuma", esc:"S"},
+    {n:"Rodrigo Silva", p:"GR", idade:18, pele:2, cabelo:"castanho", penteado:"risca", barba:"nenhuma", esc:"R"},
+    {n:"João Mendes", p:"DC", idade:21, pele:2, cabelo:"castanho-claro", penteado:"curto", barba:"curta"},
+    {n:"Rafa Lopes", p:"LE", idade:27, pele:2, cabelo:"castanho", penteado:"risca", barba:"nenhuma"},
+    {n:"Vasco Freitas", p:"DC", idade:20, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"S"},
+    {n:"Daniel Castro", p:"LD", idade:18, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma"},
+    {n:"Óscar Monteiro", p:"LD", idade:22, pele:6, cabelo:"preto", penteado:"topete", barba:"cavanhaque"},
+    {n:"António Pereira", p:"DC", idade:35, pele:2, cabelo:"preto", penteado:"risca", barba:"curta"},
+    {n:"João Ferreira", p:"DC", idade:27, pele:2, cabelo:"castanho-claro", penteado:"risca", barba:"cavanhaque"},
+    {n:"Luís Vaz", p:"LE", idade:31, pele:2, cabelo:"castanho", penteado:"risca", barba:"curta"},
+    {n:"Simão Vicente", p:"DC", idade:18, pele:2, cabelo:"castanho-claro", penteado:"risca", barba:"nenhuma"},
+    {n:"Gustinho", p:"MDC", idade:37, pele:2, cabelo:"castanho", penteado:"risca", barba:"curta"},
+    {n:"Bruno Simões", p:"MC", idade:31, pele:2, cabelo:"preto", penteado:"curto", barba:"barba"},
+    {n:"Tomás Barbosa", p:"MC", idade:17, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"S"},
+    {n:"João Freitas", p:"MC", idade:29, pele:2, cabelo:"preto", penteado:"risca", barba:"curta", esc:"S"},
+    {n:"Pedro Lopes", p:"MC", idade:27, pele:2, cabelo:"preto", penteado:"risca", barba:"curta"},
+    {n:"Rodrigo Ribeiro", p:"MC", idade:18, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque"},
+    {n:"João Araújo", p:"MDC", idade:17, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma"},
+    {n:"Ruizinho", p:"MO", idade:24, pele:2, cabelo:"preto", penteado:"risca", barba:"bigode"},
+    {n:"Francisco Alves", p:"MO", idade:21, pele:2, cabelo:"castanho", penteado:"risca", barba:"cavanhaque"},
+    {n:"Fábio Costa", p:"ME", idade:19, pele:2, cabelo:"castanho", penteado:"risca", barba:"nenhuma"},
+    {n:"Fabinho", p:"PL", idade:32},
+    {n:"Veríssimo Amaro", p:"PL", idade:23},
+    {n:"Rodrigo Machado", p:"PL", idade:17},
+    {n:"Álvaro Gonçalves", p:"EE", idade:24},
+    {n:"Zé Rui", p:"EE", idade:22},
+    {n:"Martim Silva", p:"ED", idade:20}
+  ],
   "AD Oliveirense": [
     {n:"Diogo Martins", p:"GR", idade:19, cabelo:"preto", penteado:"topete", esc:"R", nivel:14},
     {n:"Marco Ferreira", p:"GR", idade:24, cabelo:"preto", barba:"nenhuma", esc:"S", nivel:15},
