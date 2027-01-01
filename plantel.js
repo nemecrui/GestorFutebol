@@ -405,7 +405,9 @@ GAME_DATA.rosters = {
    No clube que estás a treinar, o treinador és tu; os adjuntos são os reais. */
 GAME_DATA.treinadores = Object.assign({}, GAME_DATA.treinadores, {
   "Os Sandinenses GDRC": {n:"José Faria", adjuntos:["José Ribeiro", "Tiago Silva", "Vítor Machado", "André Maçaira"]},
-  "AD Esposende": {n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"]},
+  "AD Oliveirense": {n:"Ricardo Martins", adjuntos:["Diogo Vieira", "Guilherme Matos"]},
+  "AD Esposende": {n:"Paulo Pereira", adjuntos:["Mário Souto", "Patrício Neves", "Daniel Vale"]},
+  "GD Figueiredo": {n:"Pedro Silva", adjuntos:["Sandro Marques", "João Silva"]},
   "ATL Cabeceirense": {n:"Zé Rui Moreira", adjuntos:["Zé Henrique", "Nuno Costa", "Filipe Coelho", "Bernardino Salsinha"]},
   "CD Maximinense": {n:"Tiago Cerqueira", adjuntos:["João Costa", "Tiago Teixeira"]},
   "GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"]},
@@ -719,8 +721,17 @@ GAME_DATA.campos = Object.assign({}, GAME_DATA.campos, {
    Só é preciso o que muda; o resto sai das cores do clube. */
 GAME_DATA.equipamentos = {
   "Os Sandinenses GDRC": {"t":"lisa","a":"#5bb4ec","b":"#1d4ed8","mei":"#1d4ed8"},
+  "AD Oliveirense": {"t":"lisa"},
+  "AD Esposende": {"t":"lisa"},
+  "GD Figueiredo": {"t":"aros","cal":"#000000","mei":"#000000","alt":{"t":"lisa","a":"#000000","b":"#166534","cal":"#ffffff","mei":"#166534"}},
   "CDC Viatodos": {"t":"lisa","a":"#16a34a","b":"#facc15","m":"#facc15","cal":"#14532d","mei":"#facc15"},
-  "CD Maximinense": {"t":"riscas","cal":"#c1121f"},
+  "ATL Cabeceirense": {"a":"#bd141f","t":"lisa"},
+  "CD Maximinense": {"t":"riscas","cal":"#2612bf","alt":{"t":"lisa","a":"#2612bf","b":"#c1121f"}},
+  "GD Guisande": {"a":"#fafafa","t":"riscas","b":"#fa0000","m":"#ff0000","mei":"#ff0000","alt":{"t":"lisa","a":"#ffffff","b":"#fafafa","cal":"#c50009"}},
+  "MJ Póvoa": {"t":"lisa","cal":"#c1121f","alt":{"t":"lisa","a":"#000000","b":"#c1121f","cal":"#000000"}},
+  "FC Prazins Corvite": {"t":"lisa","cal":"#e07a1f"},
+  "GD Gemeos": {"t":"lisa","cal":"#111111","alt":{"t":"lisa","a":"#f6e527","b":"#111111","cal":"#f6e527"}},
+  "Cachapuz WLS": {"t":"faixa","alt":{"t":"faixa","a":"#ffffff","b":"#7f7a7b"}},
   "SuperBraga": {"t":"lisa","m":"#ffffff","alt":{"t":"lisa","a":"#ffffff","b":"#ffffff","cal":"#ffffff"}}
 };
 
