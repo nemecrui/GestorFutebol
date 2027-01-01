@@ -759,8 +759,10 @@ function refDerived(crew){ const k=refIntensity();
 
 /* ---------- PISO / RELVADO ---------- */
 const PITCH_SURF={
-  relva:{play:1.00,wear:1.00,injury:1.00,label:"Relva",key:"relva"},
+  relva:{play:1.00,wear:1.00,injury:1.00,label:"Relva natural",key:"relva"},
   relva_gasta:{play:0.98,wear:1.10,injury:1.12,label:"Relva gasta",key:"relva_gasta"},
+  sintetico:{play:1.00,wear:1.02,injury:1.04,label:"Relvado sintético",key:"relva"},
+  sintetico_molhado:{play:0.98,wear:1.05,injury:1.10,label:"Sintético molhado",key:"relva"},
   enlameado:{play:0.94,wear:1.22,injury:1.30,label:"Relva enlameada",key:"mud"},
   pelado:{play:0.96,wear:1.15,injury:1.20,label:"Pelado (terra)",key:"sand"},
   pelado_molhado:{play:0.93,wear:1.26,injury:1.32,label:"Pelado molhado",key:"sand"}
@@ -770,7 +772,7 @@ function _assignCampo(def, tier){
   try{ if(typeof CFG!=="undefined"&&CFG&&CFG.campos){ v=CFG.campos[def&&def.n]||CFG.campos[def&&def.s]||null; } }catch(e){}
   if(v){ v=String(v).toLowerCase().replace(/[ -]/g,"_");
     if(v==="pelado"&&(tier==null||tier<2))v="relva_gasta";          // pelado só na 1ª e 2ª divisão
-    if(["relva","relva_gasta","pelado"].indexOf(v)>=0)return v; }
+    if(["relva","relva_gasta","pelado","sintetico"].indexOf(v)>=0)return v; }
   const r=Math.random();
   if(tier!=null&&tier>=2){ if(r<0.18)return "pelado"; if(r<0.52)return "relva_gasta"; return "relva"; }
   return r<0.38?"relva_gasta":"relva";
@@ -778,7 +780,7 @@ function _assignCampo(def, tier){
 /* nome do campo/estádio do clube (GAME_DATA.estadios no plantel.js, por NOME EXATO); "" se não houver */
 function estadioOf(cl){ try{ const E=(typeof CFG!=="undefined"&&CFG)?CFG.estadios:null; return String((E&&cl&&E[cl.name])||"").trim(); }catch(e){ return ""; } }
 function _rollClima(){ const r=Math.random(); return r<0.62?"sol":(r<0.82?"nublado":"chuva"); }
-function _effSurface(campo,clima){ campo=campo||"relva"; if(clima==="chuva")return campo==="pelado"?"pelado_molhado":"enlameado"; return campo; }
+function _effSurface(campo,clima){ campo=campo||"relva"; if(clima==="chuva")return campo==="pelado"?"pelado_molhado":(campo==="sintetico"?"sintetico_molhado":"enlameado"); return campo; }
 function _mkPitch(campo){ const clima=_rollClima(); const eff=_effSurface(campo,clima); const s=PITCH_SURF[eff]||PITCH_SURF.relva;
   return {campo:campo||"relva", clima, eff, key:s.key, label:s.label, play:s.play, wear:s.wear, injury:s.injury}; }
 function _pitchFor(homeClub){
@@ -793,7 +795,7 @@ function _pitchFor(homeClub){
 }
 function assignMatchPitch(homeClub, force){ if(typeof G==="undefined"||!G)return _pitchFor(homeClub); if(force||!G.matchPitch)G.matchPitch=_pitchFor(homeClub); return G.matchPitch; }
 function ensurePitch(){ if(typeof G==="undefined"||!G||!G.divisions)return;
-  G.divisions.forEach(d=>d.clubs.forEach(c=>{ if(!c.campo)c.campo=_assignCampo({n:c.name,s:c.short}, c.tier); 
+  G.divisions.forEach(d=>d.clubs.forEach(c=>{ if(!c.campo||(CFG&&CFG.campos&&CFG.campos[c.name]))c.campo=_assignCampo({n:c.name,s:c.short}, c.tier);   /* piso real também nas carreiras já começadas */ 
     if(c.campo==="pelado"&&(c.tier==null||c.tier<2))c.campo="relva_gasta"; })); }
 
 /* ---------- motor de jogo ---------- */

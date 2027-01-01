@@ -145,16 +145,12 @@ const GAME_DATA = {
   ],
 
   /* ---- TIPO DE CAMPO (relvado) ----
-     Define o piso de cada clube por NOME. Valores: "relva" · "relva_gasta" · "pelado".
+     Define o piso de cada clube por NOME. Valores: "sintetico" · "relva" · "relva_gasta" · "pelado".
      Se um clube não estiver aqui, é sorteado automaticamente (clubes de divisões mais baixas
      têm mais relva gasta). O "pelado" (terra) só é permitido na 1ª e 2ª divisão.
      O tempo (sol/nublado/chuva) é sorteado por jogo; com chuva a relva fica enlameada.
      O piso tem efeito LIGEIRO: pior piso = jogo mais pobre, mais desgaste e mais lesões. */
-  campos: {
-    // "GD Gemeos": "pelado",
-    // "FC Prazins Corvite": "relva_gasta"
-	"Os Regadinhas": "pelado"
-  },
+  campos: {},      // passaram para o plantel.js (edita-os com tools/editor-plantel.html)
 
   /* ---- ADICIONAR clubes novos a uma divisão ----
      Acrescenta ao fim da lista dessa divisão. Mantém, de preferência,
