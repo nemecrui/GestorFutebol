@@ -714,6 +714,15 @@ GAME_DATA.campos = Object.assign({}, GAME_DATA.campos, {
   "Ribeirão FC": "relva"
 });
 
+/* ---- EQUIPAMENTOS ---- t = lisa · riscas · risquinhas · aros · banda · metades · quartos · faixa
+   a = camisola · b = 2.ª cor · m = mangas · cal = calções · mei = meias · alt = alternativo (usado fora, quando as cores chocam).
+   Só é preciso o que muda; o resto sai das cores do clube. */
+GAME_DATA.equipamentos = {
+  "Os Sandinenses GDRC": {"t":"lisa","a":"#5bb4ec","b":"#1d4ed8","mei":"#1d4ed8"},
+  "CDC Viatodos": {"t":"lisa","a":"#16a34a","b":"#facc15","m":"#facc15","cal":"#14532d","mei":"#facc15"},
+  "CD Maximinense": {"t":"riscas","cal":"#c1121f"}
+};
+
 /* ---- EMBLEMAS ---- (só clubes que autorizaram) ficheiros na pasta crests/; sem emblema, o jogo usa as cores do clube. */
 GAME_DATA.crests = Object.assign({}, GAME_DATA.crests, {
   "Os Sandinenses GDRC": "crests/Os_Sandinenses.png",

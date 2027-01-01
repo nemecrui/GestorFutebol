@@ -374,6 +374,7 @@ function momentArtFor(e){ if(!e)return null; if(e.art&&_MM[e.art])return e.art; 
 function showMomentArt(el,art,o){
   o=o||{}; if(!el||!_MM[art]||typeof _raFigure!=="function")return false;
   const run=(el._mmRun=(el._mmRun||0)+1), uid=++_MM_UID;
+  if(typeof _raReg==="function"){ _raReg(o.opp); _raReg(o.kit); }
   const kit=_raKit((o.kit&&o.kit.c1)||"#1d4ed8",(o.kit&&o.kit.c2)||"#ffffff");
   el.innerHTML=`<svg viewBox="0 0 ${MM_W} ${MM_H}" xmlns="${_RA_NS}" style="display:block;width:100%;height:auto"><defs></defs>
     <g class="bg">${_mmBg(_MM_BG[art]||"pitch",{kit,seed:uid})}</g><g class="back"></g><g class="actors"></g><g class="front"></g><g class="fx"></g></svg>`;
@@ -385,9 +386,143 @@ function showMomentArt(el,art,o){
   let t0=null; const step=ts=>{ if(el._mmRun!==run||!el.isConnected)return; if(t0==null)t0=ts; try{ frame((ts-t0)/1000+.6); }catch(e){ return; } requestAnimationFrame(step); };
   requestAnimationFrame(step); return true;
 }
+/* ---------------- INTERVALO (balneário) ----------------
+   showHalfTime(el,{kit,tie,line,gk,diff,slots,form,env,club,crest}) → {tone(t,resultado), form(nome,slots)}
+   O ambiente depende do resultado; a palestra muda a postura do mister e a reação da equipa. */
+const _HT_P={
+  up:    {L:-3,hd:-3, a1:44, e1:42, a2:30, e2:52, h1:88,k1:-88,h2:80,k2:-82,dy:14},
+  drink: {L:-7,hd:-14,a1:128,e1:38, a2:30, e2:52, h1:88,k1:-88,h2:80,k2:-82,dy:14},
+  lean:  {L:24,hd:-10,a1:30, e1:62, a2:22, e2:70, h1:84,k1:-88,h2:78,k2:-84,dy:14},
+  sad:   {L:36,hd:34, a1:28, e1:66, a2:20, e2:72, h1:84,k1:-88,h2:78,k2:-84,dy:14},
+  hands: {L:34,hd:26, a1:62, e1:112,a2:54, e2:118,h1:84,k1:-88,h2:78,k2:-84,dy:14},
+  clapA: {L:-2,hd:-6, a1:62, e1:34, a2:38, e2:54, h1:88,k1:-88,h2:80,k2:-82,dy:14,mouth:1},
+  clapB: {L:-2,hd:-6, a1:50, e1:48, a2:50, e2:46, h1:88,k1:-88,h2:80,k2:-82,dy:14,mouth:1},
+  calm:  {L:3, hd:2,  a1:58, e1:30, a2:44, e2:38, h1:6, k1:-2, h2:-6, k2:-2, mouth:1},
+  calm2: {L:3, hd:2,  a1:46, e1:34, a2:34, e2:42, h1:6, k1:-2, h2:-6, k2:-2},
+  rage:  {L:14,hd:-4, a1:98, e1:2,  a2:-58,e2:50, h1:20,k1:-12,h2:-20,k2:-6, mouth:1},
+  rage2: {L:-6,hd:-12,a1:150,e1:30, a2:140,e2:36, h1:8, k1:-4, h2:-8, k2:-4, mouth:1},
+  think: {L:4, hd:12, a1:44, e1:118,a2:34, e2:92, h1:5, k1:-2, h2:-5, k2:-2},
+  hips:  {L:0, hd:2,  a1:-32,e1:78, a2:-36,e2:80, h1:6, k1:-2, h2:-6, k2:-2},
+  low:   {L:12,hd:30, a1:6,  e1:10, a2:-4, e2:10, h1:4, k1:-4, h2:-5, k2:-3}
+};
+const _HT_TALK={      // o que o mister diz: [a ganhar, empatado, a perder]
+  Confiante:["Assim, sim! Continuem!","Somos melhores!","Ainda damos a volta!"],
+  Exigente:["Ainda não está ganho!","Quero muito mais!","Assim não chega!"],
+  Calmo:["Cabeça fria, malta.","Calma, vai aparecer.","Calma, há tempo."],
+  Motivador:["Mais 45 assim!","Vamos a eles!","Ninguém desiste!"]};
+const _HT_REACT={bom:["VAMOS!","BORA!","É NOSSO!"],neutro:["Está bem, mister.","Entendido."],mau:["...","Pois..."]};
+function _htFig(layer,kit,L,o){ o=o||{}; const k=Object.assign({},kit);
+  if(L){ k.skin=L.skin; k.hair=L.hs==="careca"?L.skin:L.hair; k.hs=L.hs==="caracois"?2:(L.hs==="topete"||L.hs==="moicano")?1:(L.hs==="rapado"||L.hs==="careca")?3:0; }
+  if(o.mud){ k.shorts=_raMix(k.shorts,"#7a5a36",.35); k.socks=_raMix(k.socks,"#6b4a2b",.6); }
+  const f=_raFigure(layer,k,o.opts);
+  if(L&&L.fem&&L.hs!=="curto"){ const p=_raEl("path",{d:L.hs==="comprido"?"M-5.5 -3 Q-10 4 -7 11 L-3.6 9 Q-5 3 -3.5 -1Z":"M-5.6 -2.4 Q-12 -1 -10.5 7 Q-8 4 -5 1.4Z",fill:k.hair,stroke:"#0b1020","stroke-width":.7}); f.P.hd.insertBefore(p,f.P.hd.firstChild); }
+  if(L&&(L.beard==="barba"||L.beard==="curta"))f.P.hd.insertBefore(_raEl("path",{d:"M-1.6 2 Q-.6 6.6 3 6 Q6.2 5 6.3 1.6 L4.6 1.8 Q2.400 2.600 1 1.4Z",fill:k.hair,opacity:L.beard==="barba"?.95:.6}),f.P.mo);
+  if(o.suit){ f.P.bd1.setAttribute("opacity",0); f.P.cf1.setAttribute("opacity",0); [f.P.th1,f.P.th2].forEach((p,i)=>p[1].setAttribute("stroke",i?_raMix(k.shorts,"#000000",.28):k.shorts)); [f.P.fa1,f.P.fa2].forEach((p,i)=>p[1].setAttribute("stroke",i?_raMix(k.c1,"#000000",.28):k.c1)); }
+  return f; }
+function _htRoom(o,U){ const k=o.kit, old=(o.env&&o.env.tier||0)>=2, W=360, esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const wall=old?"#d9d3c3":"#dfe7ef", tile=old?"#c4bca8":"#c6d2de", dado=_raMix(k.c1,old?"#8a8272":"#ffffff",old?.35:.12);
+  let s=`<defs><linearGradient id="hf${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${old?"#8d8577":"#9aa9b8"}"/><stop offset="1" stop-color="${old?"#6f685c":"#748394"}"/></linearGradient><radialGradient id="hl${U}"><stop offset="0" stop-color="#fff7d1" stop-opacity=".75"/><stop offset="1" stop-color="#fff7d1" stop-opacity="0"/></radialGradient><clipPath id="hs${U}"><path d="M17 7 L24 4 Q30 9 36 4 L43 7 L44 42 L16 42Z"/></clipPath></defs>
+    <rect width="${W}" height="122" fill="${wall}"/>`;
+  for(let y=78;y<122;y+=11)for(let x=(((y-78)/11)%2?-9:0);x<W;x+=18)s+=`<rect x="${x}" y="${y}" width="18" height="11" fill="${wall}" stroke="${tile}" stroke-width=".7"/>`;
+  s+=`<ellipse class="htl" cx="120" cy="30" rx="150" ry="80" fill="url(#hl${U})"/><rect y="10" width="${W}" height="17" fill="${dado}"/><rect y="27" width="${W}" height="1.500" fill="${k.c2}" opacity=".8"/><text x="${o.crest?36:12}" y="22.400" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="10" letter-spacing=".6" fill="${_raLum(dado)>.58?"#0b1020":"#ffffff"}">${esc(String(o.club||"").toUpperCase().slice(0,24))}</text>`;
+  if(o.crest)s+=`<circle cx="20" cy="19" r="13" fill="#ffffff" stroke="#0b1020" stroke-width=".8"/><image href="${esc(o.crest)}" x="10.500" y="9.500" width="19" height="19" preserveAspectRatio="xMidYMid meet"/>`;
+  if(old)s+=`<path d="M214 44 l5 9 l-4 7 l6 10" stroke="#9c937f" stroke-width="1" fill="none"/><path d="M4 52 q10 4 8 14 q-6 6 -8 4z" fill="#b9ae93" opacity=".7"/>`;
+  // cabides com as camisolas
+  s+=`<rect x="6" y="38" width="212" height="4" rx="1" fill="#8a5a2b" stroke="#5b3a18" stroke-width=".6"/>`;
+  for(let i=0;i<6;i++){ const x=24+i*35; s+=`<path d="M${x} 42 v4" stroke="#475569" stroke-width="1.6"/>${i===2||i===5?`<path d="M${x-7} 46 h14 l2 27 h-18z" fill="${i===2?"#f8fafc":"#1f2937"}" stroke="#0b1020" stroke-width=".8"/><path d="M${x-8} 68 h16" stroke="${k.c1}" stroke-width="2"/>`:`<g transform="translate(${x-18.600},43.500) scale(.62)"><path d="M17 7 L4 19 L11 29 L17 23Z" fill="${k.slv}" stroke="#0b1020" stroke-width="1.500"/><path d="M43 7 L56 19 L49 29 L43 23Z" fill="${k.slv2}" stroke="#0b1020" stroke-width="1.500"/><path d="M17 7 L24 4 Q30 9 36 4 L43 7 L44 42 L16 42Z" fill="${k.c1}"/><g clip-path="url(#hs${U})">${k.t?kitPatternSVG({t:k.t,c2:k.b},16,4,28,38):""}</g><path d="M17 7 L24 4 Q30 9 36 4 L43 7 L44 42 L16 42Z" fill="none" stroke="#0b1020" stroke-width="1.500"/></g>`}`; }
+  // quadro tático, relógio e porta
+  s+=`<rect x="243" y="35" width="108" height="66" rx="2" fill="#ffffff" stroke="#64748b" stroke-width="2.400"/><g stroke="#94a3b8" stroke-width=".9" fill="none"><rect x="249" y="41" width="96" height="50"/><path d="M297 41 V91"/><circle cx="297" cy="66" r="8"/><path d="M249 53 h12 v26 h-12 M345 53 h-12 v26 h12"/></g><rect x="255" y="96" width="14" height="2.400" rx="1" fill="#ef4444"/><rect x="273" y="96" width="14" height="2.400" rx="1" fill="#1d4ed8"/>
+    <circle cx="229" cy="47" r="8.500" fill="#ffffff" stroke="#1f2937" stroke-width="1.800"/><path class="htm" d="M229 47 V41" stroke="#111827" stroke-width="1.200" stroke-linecap="round"/><path d="M229 47 L232.500 49" stroke="#111827" stroke-width="1.500" stroke-linecap="round"/>`;
+  // chão e banco
+  s+=`<rect y="122" width="${W}" height="54" fill="url(#hf${U})"/><rect y="119.500" width="${W}" height="3.500" fill="${old?"#8a8272":"#7d8ea0"}"/>${Array.from({length:13},(_,i)=>`<path d="M${i*32-10} 123 L${i*42-76} 176" stroke="#000000" opacity=".1"/>`).join("")}<path d="M0 138 H360 M0 157 H360" stroke="#000000" opacity=".08"/>
+    <g stroke="#3f2a12" stroke-width=".9"><path d="M14 130 v13 M112 130 v13 M214 130 v13" stroke="#475569" stroke-width="3.400"/><rect x="5" y="124" width="216" height="6.500" rx="1.500" fill="#b07a3c"/></g>`;
+  s+=old?`<g class="bulb"><path d="M120 0 V9" stroke="#1f2937" stroke-width="1.200"/><circle cx="120" cy="12" r="3.600" fill="#fff3b0" stroke="#a16207" stroke-width=".8"/></g>`:`<rect x="70" y="0" width="100" height="4" rx="1.500" fill="#fffdf0" stroke="#94a3b8" stroke-width=".8"/><rect x="250" y="0" width="80" height="4" rx="1.500" fill="#fffdf0" stroke="#94a3b8" stroke-width=".8"/>`;
+  return s.replace(/(\.\d)00/g,"$1"); }
+function showHalfTime(el,o){
+  const NOP={tone(){},form(){}}; if(!el||typeof _raFigure!=="function")return NOP;
+  try{
+  o=o||{}; const U=++_MM_UID, env=o.env||{}, diff=o.diff||0, sit=diff>0?0:diff<0?2:1, mud=env.clima==="chuva"||env.key==="mud"||env.key==="sand", old=(env.tier||0)>=2;
+  if(typeof _raReg==="function")_raReg(o.kit);
+  const ck=o.kit||{c1:"#1d4ed8",c2:"#ffffff"}, kit=_raKit(ck.c1,ck.c2), line=(o.line||[]).slice(0,9);
+  el.innerHTML=`<svg viewBox="0 0 360 176" xmlns="${_RA_NS}" style="display:block;width:100%;height:auto;border-radius:12px" role="img" aria-label="Balneário ao intervalo"><g>${_htRoom(Object.assign({},o,{kit}),U)}</g><g class="tac"></g><g class="actors"></g><g class="front"></g><g class="fx"></g></svg>`;
+  const svg=el.querySelector("svg"), q=c=>svg.querySelector(c), A=q(".actors"), FR=q(".front"), FX=q(".fx"), TAC=q(".tac"), minute=q(".htm"), bulb=q(".bulb"), glow=q(".htl");
+  // quadro tático: as bolinhas mudam de sítio quando a tática muda
+  const dots=[]; for(let i=0;i<11;i++)dots.push({e:_raEl("circle",{r:2.5,fill:i?"#ef4444":"#f59e0b",stroke:"#7f1d1d","stroke-width":.6},TAC),x:297,y:66,tx:297,ty:66});
+  const arrows=_raEl("path",{d:"M300 54 q10 -8 20 -3 m-4 -3 l4 3 l-3.500 3.200 M302 80 q12 7 22 1 m-4.500 -1.500 l4.500 1.500 l-2.500 4",stroke:"#1d4ed8","stroke-width":1.3,fill:"none","stroke-linecap":"round"},TAC);
+  const setForm=(sl,now)=>{ (sl||[]).slice(0,11).forEach((p,i)=>{ const d=dots[i]; d.tx=250.5+(92-p.y)/82*84; d.ty=43+p.x/100*46; if(now){ d.x=d.tx; d.y=d.ty; } }); };
+  setForm(o.slots,true);
+  // equipa: 6 no banco, 2 de pé junto ao quadro
+  const P=[]; const look=p=>(p&&typeof playerLook==="function")?playerLook(p):null;
+  const gkKit=_raKeeperKit([kit.c1],5), shadow=(x,y)=>_raEl("ellipse",{cx:x,cy:y,rx:10,ry:2.4,fill:"#000",opacity:.25},A);
+  const N=Math.min(8,Math.max(line.length,8));
+  for(let i=0;i<N;i++){ const pl=line[i], bench=i<6, x=bench?17+i*33:(i===6?318:342), y=bench?144:(i===6?147:152), s=.94;
+    shadow(bench?x+12:x,y+1); const f=_htFig(A,(i===0&&pl&&o.gk!==false)?gkKit:_raKit(ck.c1,ck.c2),look(pl),{mud});
+    P.push({f,x,y,s,bench,flip:!bench,ph:i*1.7,cur:null,jump:i*.43,i}); }
+  // toalha na cabeça e garrafas
+  const towel=_raEl("path",{d:"M-7.400 2 Q-8.500 -8 0 -8.400 Q8 -8 7.200 -1 L8 7 L3.500 4 L2.500 -2 L-3 -2.500 L-4.500 8 L-9 9Z",fill:"#f8fafc",stroke:"#0b1020","stroke-width":.9,opacity:0}); if(P[3])P[3].f.P.hd.appendChild(towel);
+  const bottle=(l)=>{ const g=_raEl("g",null,l); _raEl("rect",{x:-2,y:-10,width:4,height:9,rx:1.2,fill:"#7dd3fc",stroke:"#0b1020","stroke-width":.7},g); _raEl("rect",{x:-1.2,y:-12,width:2.4,height:2.2,fill:"#1d4ed8"},g); return g; };
+  const sips=[1,4].filter(i=>P[i]).map(i=>({p:P[i],e:bottle(A)}));
+  const kickB=bottle(FR), still=[bottle(FR),bottle(FR)]; still[0].setAttribute("transform","translate(150,160)"); still[1].setAttribute("transform","translate(157,161)");
+  const bag=_raEl("g",{transform:"translate(20,166)"},FR); _raEl("path",{d:"M-14 0 Q-16 -12 -8 -13 H14 Q21 -12 19 0Z",fill:kit.c1,stroke:"#0b1020","stroke-width":1.1},bag); _raEl("path",{d:"M-6 -13 Q3 -22 11 -13 M-13 -6 H18",stroke:kit.c2,"stroke-width":1.6,fill:"none"},bag);
+  const boots=_raEl("g",{transform:"translate(66,166)"},FR); boots.innerHTML='<path d="M0 0 v-5 h4 l2 3 h5 v2z" fill="#111827" stroke="#0b1020" stroke-width=".7"/><path d="M14 1 v-5 h4 l2 3 h5 v2z" fill="#111827" stroke="#0b1020" stroke-width=".7"/><path d="M0 .6 h11 M14 1.600 h11" stroke="#f2c200" stroke-width="1"/>';
+  // balde a apanhar a pinga, nos balneários velhos ou com chuva
+  let drip=null; if(old||env.clima==="chuva"){ const b=_raEl("g",{transform:"translate(232,128)"},A); b.innerHTML='<path d="M-6 0 H6 L4.600 11 H-4.600Z" fill="#60a5fa" stroke="#0b1020" stroke-width=".9"/><ellipse cx="0" cy="0" rx="6" ry="1.600" fill="#bfdbfe" stroke="#0b1020" stroke-width=".7"/>'; drip=_raEl("ellipse",{rx:1,ry:1.8,fill:"#38bdf8"},A); }
+  // mister
+  const cl=(typeof _coachLook==="function")?_coachLook():null, cShadow=_raEl("ellipse",{cy:163,rx:12,ry:2.8,fill:"#000",opacity:.28},FR);
+  const C={f:_htFig(FR,_MM_SUIT(ck.c1),cl,{suit:true}),x:262,y:163,cur:null,flip:true};
+  const blush=_raEl("circle",{r:6.6,fill:"#ef4444",opacity:0}); C.f.P.hd.insertBefore(blush,C.f.P.hd.children[2]||null);
+  const fxA=_raEl("g",{opacity:0,stroke:"#ef4444","stroke-width":1.8,"stroke-linecap":"round"},FX); fxA.innerHTML='<path d="M0 -12 V-18 M9 -9 L14 -14 M-9 -9 L-14 -14"/>';
+  const bubC=_raEl("g",{opacity:0},FX), bubT=_raEl("g",{opacity:0},FX);
+  const say=(g,x,y,t,op)=>{ op=Object.assign({fs:11},op||{}); const w=Math.max(30,t.length*op.fs*.62+14); g.innerHTML=_mmBubble(_raClamp(x,w/2+3,357-w/2),y,t,Object.assign({tail:_raClamp(x-_raClamp(x,w/2+3,357-w/2),-w/2+12,w/2-12)},op)); };
+  let T=0, tone=null, res=null, t0=0, last=null, reactSaid=false;
+  const pickOf=a=>a[Math.floor(Math.random()*a.length)], M=(a,b,u)=>_raMixPose(a,b,u), H=_HT_P, R=_RA_P, MP=_MM_POSES, sw=(t,v,ph)=>(Math.sin(t*v+(ph||0))+1)/2;
+  const TALK=2.9;
+  function teamPose(p,t){ const k=p.i, tt=tone?t-t0:0, j=sw(t,1.8,p.ph);
+    if(!tone||tt<.35){ if(!p.bench)return sit===0?M(R.stand,H.hips,j*.4+.6):sit===2?(k===6?H.hips:H.low):MP.cross;
+      if(sit===0)return k%3===1?M(H.up,H.drink,_raClamp(Math.sin(t*1.1+p.ph)*3,0,1)):M(H.up,H.lean,j*.3);
+      if(sit===2)return k===3?H.sad:k%3===1?M(H.lean,H.drink,_raClamp(Math.sin(t*.9+p.ph)*3,0,1)):k%2?H.hands:M(H.sad,H.lean,j*.25);
+      return k%3===1?M(H.lean,H.drink,_raClamp(Math.sin(t+p.ph)*3,0,1)):M(H.lean,H.up,j*.5); }
+    if(tt<TALK){ if(!p.bench)return tone==="Exigente"?M(R.stand,H.low,.35):MP.cross;      // a ouvir
+      if(tone==="Exigente")return tt<1.1?H.up:M(H.up,H.lean,.4); if(tone==="Calmo")return M(H.lean,H.up,.35+j*.3); return M(H.up,H.lean,j*.25); }
+    if(res==="bom"){ if(!p.bench)return M(R.armsUp,R.fist,sw(t,9,p.ph)); return k%3===2?M(H.clapA,H.clapB,sw(t,16)):M(R.armsUp,R.fist,sw(t,9,p.ph)); }
+    if(res==="mau"){ if(!p.bench)return k===6?H.low:MP.cross; return k%2?H.hands:H.sad; }
+    return p.bench?(k%2?M(H.clapA,H.clapB,sw(t,13,p.ph)):M(H.up,H.lean,j*.3)):M(R.stand,{L:2,hd:14,a1:8,e1:12,a2:-8,e2:12,h1:4,k1:-2,h2:-4,k2:-2},sw(t,5)); }
+  function coachPose(t){ const tt=tone?t-t0:0;
+    if(!tone){ const c=t%9, walk=(c>3&&c<4.6)||(c>7.4); C.tx=c>3&&c<7.400?238:262; C.tflip=c<3?false:true; return walk?M(R.walkA,R.walkB,sw(t,7)):sit===2?H.hips:H.think; }
+    C.tflip=true; C.tx=tone==="Motivador"||tone==="Exigente"?238:246;
+    if(tt<TALK){ if(tone==="Exigente")return tt<.55?R.kickBk:tt<.9?R.kick:M(H.rage,H.rage2,sw(t,9)>.5?1:0);
+      if(tone==="Calmo")return M(H.calm,H.calm2,sw(t,3.2)); if(tone==="Motivador")return M(R.fist,MP.point,sw(t,7)); return tt<1.5?M(MP.point,H.calm,sw(t,5)):M(MP.cross,MP.point,sw(t,2.5)); }
+    return res==="bom"?M(R.fist,R.armsUp,sw(t,6)):res==="mau"?(tt%5<2.5?R.hHead:H.hips):MP.cross; }
+  function frame(t,snap){ const dt=last==null?0:_raClamp(t-last,0,.1); last=t; T=t; const a=snap||last==null?1:1-Math.exp(-dt*9), tt=tone?t-t0:0, jumpOn=tone&&tt>=TALK&&res==="bom";
+    if(tone&&tt>=TALK&&!reactSaid){ reactSaid=true; say(bubT,res==="mau"?118:104,70,pickOf(_HT_REACT[res]||_HT_REACT.neutro),res==="bom"?{fs:14,fill:"#f2c200"}:{}); }
+    P.forEach(p=>{ const tg=teamPose(p,t); p.cur=p.cur?M(p.cur,tg,a):M(tg,tg,0); p.cur.mouth=tg.mouth;
+      const up=p.bench?_raClamp(1-(p.cur.dy||0)/14,0,1):0, hop=jumpOn&&(p.cur.dy||0)<3?Math.abs(Math.sin(t*6.5+p.jump))*5:0; p.f.set(p.x+up*13,p.y+up*3-hop,p.s,p.cur,p.flip); });
+    towel.setAttribute("opacity",(sit===2&&!tone)||res==="mau"&&tt>=TALK?1:0);
+    sips.forEach(s=>{ const on=(s.p.cur.a1>95&&s.p.cur.a1<135&&s.p.cur.h1>70); const h=_mmHand(s.p.f,s.p.x,s.p.y,s.p.s,s.p.flip); s.e.setAttribute("transform",on?`translate(${h[0].toFixed(1)},${h[1].toFixed(1)}) rotate(-112) translate(0,5)`:`translate(${s.p.x+22},${s.p.y+3})`); });
+    const cp=coachPose(t); C.cur=C.cur?M(C.cur,cp,tone==="Exigente"?Math.min(1,a*1.7):a):M(cp,cp,0); C.cur.mouth=tone&&tt<TALK?(Math.sin(t*15)>-.2?1:0):cp.mouth; C.flip=C.tflip; C.x+=_raClamp(C.tx-C.x,-26*dt,26*dt); if(snap)C.x=C.tx;
+    const ch=tone==="Motivador"&&tt<TALK?Math.abs(Math.sin(t*6))*3:0; C.f.set(C.x,C.y-ch,1.08,C.cur,C.flip); cShadow.setAttribute("cx",C.x);
+    const ang=tone==="Exigente"&&tt<TALK+.5?_raClamp(tt*2,0,1):0; blush.setAttribute("opacity",(ang*.38).toFixed(2));
+    fxA.setAttribute("opacity",ang&&tt<TALK&&Math.sin(t*16)>-.3?1:0); fxA.setAttribute("transform",`translate(${C.x-3},${C.y-70})`);
+    bubC.setAttribute("opacity",tone&&tt>.25&&tt<TALK+.2?1:0); bubT.setAttribute("opacity",tone&&tt>=TALK&&tt<TALK+3.2?1:0);
+    // a garrafa que paga as favas
+    if(tone==="Exigente"&&tt>.6){ const u=_raClamp((tt-.6)/.8,0,1); kickB.setAttribute("transform",`translate(${(222-u*128).toFixed(1)},${(166-Math.sin(u*Math.PI)*34).toFixed(1)}) rotate(${(-u*810).toFixed(0)})`); } else kickB.setAttribute("transform","translate(222,166)");
+    const shake=ang&&tt>.6&&tt<1.1?Math.sin(t*60)*1.2:0; svg.firstElementChild.setAttribute("transform",`translate(${shake.toFixed(2)},0)`);
+    dots.forEach(d=>{ d.x+=(d.tx-d.x)*a; d.y+=(d.ty-d.y)*a; d.e.setAttribute("cx",d.x.toFixed(1)); d.e.setAttribute("cy",d.y.toFixed(1)); });
+    arrows.setAttribute("opacity",(.55+.45*Math.sin(t*2)).toFixed(2));
+    if(minute)minute.setAttribute("transform",`rotate(${(t*12%360).toFixed(1)} 229 47)`);
+    if(bulb){ const b=Math.sin(t*1.3)*5; bulb.setAttribute("transform",`rotate(${b.toFixed(2)} 120 0)`); glow.setAttribute("opacity",Math.sin(t*2.3)>.985?.45:1); }
+    if(drip){ const u=(t%1.9)/1.9; drip.setAttribute("cx",232); drip.setAttribute("cy",(u<.45?60+u*6:62+Math.pow((u-.45)/.55,2)*64).toFixed(1)); drip.setAttribute("opacity",u>.98||u<.1?0:.9); }
+  }
+  const still1=typeof animOn==="function"&&!animOn(); frame(0,true);
+  if(!still1){ let s0=null; const step=ts=>{ if(s0!=null&&!el.isConnected)return; if(s0==null)s0=ts; try{ frame((ts-s0)/1000); }catch(e){ return; } requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  return {
+    tone(t,r){ tone=_HT_TALK[t]?t:"Calmo"; res=r||"neutro"; t0=T; reactSaid=false; say(bubC,tone==="Motivador"||tone==="Exigente"?232:240,82,_HT_TALK[tone][sit],tone==="Exigente"?{fill:"#fecaca"}:{}); if(still1){ t0=T-TALK-.5; frame(T,true); } },
+    form(sl){ setForm(sl); if(still1)frame(T,true); } };
+  }catch(e){ el.innerHTML=""; return NOP; }
+}
 function hydrateMomentArt(root){
   (root||document).querySelectorAll(".evart[data-art]").forEach(el=>{ if(el._mmKey===el.dataset.art+"|"+(el.dataset.v||"q"))return; el._mmKey=el.dataset.art+"|"+(el.dataset.v||"q");
-    let kit=null,opp=null,short=""; try{ const c=me(); kit={c1:c.c1,c2:c.c2}; short=c.short; const rc=(typeof rivalOf==="function"&&typeof clubByGid==="function")?clubByGid(rivalOf(c.gid)):null; if(rc)opp={c1:rc.c1,c2:rc.c2}; }catch(e){}
+    let kit=null,opp=null,short=""; try{ const c=me(); kit=clubKit(c); short=c.short; const rc=(typeof rivalOf==="function"&&typeof clubByGid==="function")?clubByGid(rivalOf(c.gid)):null; if(rc)opp=clubKit(rc); }catch(e){}
     showMomentArt(el,el.dataset.art,{kit,opp,short,v:el.dataset.v||"q"}); });
 }
 if(typeof module!=="undefined" && module.exports){ module.exports={ showMomentArt, hydrateMomentArt, momentArtExists, momentArtFor }; }

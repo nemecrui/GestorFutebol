@@ -40,6 +40,42 @@ function playerLook(p){
 }
 
 let _AV_UID=0;
+
+/* ---------------- EQUIPAMENTOS ----------------
+   GAME_DATA.equipamentos (plantel.js, por NOME EXATO do clube):
+     { t:"riscas", a:"#cor", b:"#cor", m:"#mangas", cal:"#calções", mei:"#meias", alt:{ ...o mesmo, para quando as cores chocam } }
+   Só o que estiver escrito muda; o resto sai das cores do clube. Sem entrada, fica o equipamento simples de sempre. */
+const KIT_TIPOS={lisa:"Lisa",riscas:"Riscas",risquinhas:"Riscas finas",aros:"Aros (horizontais)",banda:"Banda no peito",metades:"Metades",quartos:"Quartos",faixa:"Faixa diagonal"};
+function _kitDist(a,b){ const h=x=>{ x=String(x||"#888").replace("#",""); if(x.length===3)x=x.split("").map(c=>c+c).join(""); return [0,2,4].map(i=>parseInt(x.slice(i,i+2),16)||0); }; const A=h(a),B=h(b); return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]); }
+function _kitFrom(def,c1,c2){ def=def||{}; const a=def.a||c1||"#1d4ed8", b0=def.b||c2||"#ffffff", trim=_kitDist(a,b0)<70?(_avLum(a)>.55?"#151a22":"#ffffff"):b0;
+  const t=KIT_TIPOS[def.t]?def.t:null; return {c1:a,c2:t?b0:trim,t,m:def.m||(t==="metades"?null:a),shorts:def.cal||(_kitDist(a,b0)<70?(_avLum(a)>.55?"#151a22":"#f3f5f8"):b0),socks:def.mei||a}; }
+function clubKitDef(cl){ try{ const E=(typeof GAME_DATA!=="undefined"&&GAME_DATA)?GAME_DATA.equipamentos:null; return (E&&cl&&E[cl.name])||null; }catch(e){ return null; } }
+function clubKit(cl,alt){ cl=cl||{}; const d=clubKitDef(cl);
+  if(!alt)return _kitFrom(d,cl.c1,cl.c2);
+  if(d&&d.alt)return _kitFrom(d.alt,cl.c1,cl.c2);
+  const k=_kitFrom(d,cl.c1,cl.c2); return _kitFrom({t:k.t,a:k.c2,b:k.c1,cal:k.c1,mei:k.c2},k.c2,k.c1); }      // sem alternativo definido: cores trocadas
+/* equipamentos de um jogo: a casa veste o principal; o visitante muda se as camisolas se confundirem */
+function matchKits(home,away){ const H=clubKit(home); let A=clubKit(away), alt=false;
+  if(_kitDist(H.c1,A.c1)<95){ const B2=clubKit(away,true); if(_kitDist(H.c1,B2.c1)>=95)A=B2; else A=_kitFrom({t:"lisa",a:_avLum(H.c1)>.5?"#111827":"#f8fafc",b:A.c1},"#f8fafc",A.c1); alt=true; }
+  return {H,A,alt}; }
+/* desenho do padrão dentro de um retângulo (x,y,w,h): serve a camisola, o boneco e o editor */
+function kitPatternSVG(k,x,y,w,h){ if(!k||!k.t||k.t==="lisa")return ""; const b=k.c2, r=(X,Y,W,H2)=>`<rect x="${(x+X*w).toFixed(2)}" y="${(y+Y*h).toFixed(2)}" width="${(W*w).toFixed(2)}" height="${(H2*h).toFixed(2)}" fill="${b}"/>`;
+  if(k.t==="riscas")return [1/7,3/7,5/7].map(u=>r(u,0,1/7,1)).join("");
+  if(k.t==="risquinhas")return [.09,.25,.41,.57,.73,.89].map(u=>r(u-.025,0,.05,1)).join("");
+  if(k.t==="aros")return [1/7,3/7,5/7].map(u=>r(0,u,1,1/7)).join("");
+  if(k.t==="banda")return r(0,.3,1,.24);
+  if(k.t==="metades")return r(.5,0,.5,1);
+  if(k.t==="quartos")return r(.5,0,.5,.5)+r(0,.5,.5,.5);
+  if(k.t==="faixa")return `<path d="M${x+w*.0} ${y} L${x+w*.3} ${y} L${x+w} ${y+h*.72} L${x+w} ${y+h} L${x+w*.72} ${y+h} L${x} ${y+h*.28}Z" fill="${b}"/>`;
+  return ""; }
+/* equipamento completo visto de frente (camisola, calções e meias) */
+function kitSVG(k,height){ const O="#0b1020", U="kt"+(++_AV_UID), H=height||60, body="M17 7 L24 4 Q30 9 36 4 L43 7 L44 50 L16 50Z", sl=k.m||k.c1, sr=k.m||k.c2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 92" height="${H}" width="${(H*60/92).toFixed(1)}" aria-hidden="true"><defs><clipPath id="${U}"><path d="${body}"/></clipPath></defs>
+    <path d="M17 7 L4 19 L11 29 L17 23Z" fill="${sl}" stroke="${O}" stroke-width="1.5" stroke-linejoin="round"/><path d="M43 7 L56 19 L49 29 L43 23Z" fill="${sr}" stroke="${O}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="${body}" fill="${k.c1}"/><g clip-path="url(#${U})">${k.t?kitPatternSVG(k,16,4,28,46):`<rect x="28" y="4" width="4" height="46" fill="${k.c2}"/>`}</g><path d="${body}" fill="none" stroke="${O}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M24 4 Q30 9 36 4" fill="none" stroke="${k.c2}" stroke-width="2.4"/>
+    <path d="M17 52 L43 52 L45 69 L32 69 L30 60 L28 69 L15 69Z" fill="${k.shorts}" stroke="${O}" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect x="18" y="73" width="8" height="16" rx="2" fill="${k.socks}" stroke="${O}" stroke-width="1.4"/><rect x="34" y="73" width="8" height="16" rx="2" fill="${k.socks}" stroke="${O}" stroke-width="1.4"/><path d="M18 76.500 h8 M34 76.500 h8" stroke="${k.c2}" stroke-width="2"/></svg>`.replace(/\.500/g,".5"); }
 /* cabeça (cara, cabelo, barba) no referencial 100x100 do retrato; devolve {back, head}
    mouth: "smile" | "grin" | "flat" | "sad" | "open" (por omissão, a do jogador) */
 function avatarHeadParts(L, mouthKind){
@@ -89,7 +125,7 @@ function avatarHeadParts(L, mouthKind){
 }
 function avatarSVG(p, club, size, opts){
   opts=opts||{}; size=size||48;
-  const L=playerLook(p), c1=(club&&club.c1)||"#1d4ed8", c2r=(club&&club.c2)||"#ffffff";
+  const L=playerLook(p), kt=clubKit(club||{c1:"#1d4ed8",c2:"#ffffff"}), c1=kt.c1, c2r=kt.c2;      // camisola do clube (riscas, faixa, mangas…)
   const c2=(Math.abs(_avLum(c1)-_avLum(c2r))<.12)?(_avLum(c1)>.55?"#111827":"#ffffff"):c2r;
   const O="#0b1020", sk=L.skin, U="av"+(++_AV_UID);
   const bg=opts.bg===false?"":`<defs><radialGradient id="${U}" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="${_avMix(c1,"#ffffff",.35)}"/><stop offset="1" stop-color="${_avMix(c1,"#0b1020",.45)}"/></radialGradient>
@@ -101,8 +137,9 @@ function avatarSVG(p, club, size, opts){
     <path d="M48 76 L52 76 L53.5 96 L50 100 L46.5 96Z" fill="${opts.suit}" stroke="${O}" stroke-width=".8"/>
     <path d="M38 73 L46 92 L40 104 M62 73 L54 92 L60 104" fill="none" stroke="#111827" stroke-width="2.2"/>`
     : `
-    <path d="M8 104 C10 82 25 75 38 73 L62 73 C75 75 90 82 92 104 Z" fill="${c1}" stroke="${O}" stroke-width="1.6"/>
-    <path d="M20 81 L16 104 M80 81 L84 104" stroke="${c2}" stroke-width="3" opacity=".9"/>`;
+    <path d="M8 104 C10 82 25 75 38 73 L62 73 C75 75 90 82 92 104 Z" fill="${c1}"/>
+    ${kt.t?`<defs><clipPath id="${U}k"><path d="M8 104 C10 82 25 75 38 73 L62 73 C75 75 90 82 92 104 Z"/></clipPath></defs><g clip-path="url(#${U}k)">${kitPatternSVG(kt,21,73,58,kt.t==="banda"||kt.t==="aros"?62:46)}<path d="M0 104 L0 70 L25 70 L20 104Z" fill="${kt.m||kt.c1}"/><path d="M100 104 L100 70 L75 70 L80 104Z" fill="${kt.m||kt.c2}"/></g><path d="M24 78 L20 104 M76 78 L80 104" stroke="${O}" stroke-width="1" opacity=".55"/>`:`<path d="M20 81 L16 104 M80 81 L84 104" stroke="${c2}" stroke-width="3" opacity=".9"/>`}
+    <path d="M8 104 C10 82 25 75 38 73 L62 73 C75 75 90 82 92 104 Z" fill="none" stroke="${O}" stroke-width="1.6"/>`;
   const neck = `<rect x="43" y="58" width="14" height="18" rx="3" fill="${sk}" stroke="${O}" stroke-width="1.2"/>
     <path d="M43 64 Q50 69 57 64 L57 60 L43 60Z" fill="${H.skD}" opacity=".55"/>`;
   const collar = opts.suit ? "" : `<path d="M39 73 L50 86 L61 73" fill="${sk}" stroke="${O}" stroke-width="1.2"/>
@@ -120,4 +157,4 @@ function avatarImage(p, club, px){
   }catch(e){ res(null); } });
 }
 
-if(typeof module!=="undefined" && module.exports){ module.exports={ playerLook, avatarSVG, avatarHeadParts, avatarImage, AV_SKIN, AV_HAIR, AV_STYLES_M, AV_STYLES_F, AV_BEARDS }; }
+if(typeof module!=="undefined" && module.exports){ module.exports={ playerLook, avatarSVG, avatarHeadParts, avatarImage, AV_SKIN, AV_HAIR, AV_STYLES_M, AV_STYLES_F, AV_BEARDS, KIT_TIPOS, clubKit, matchKits, kitSVG }; }

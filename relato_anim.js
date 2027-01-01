@@ -59,6 +59,11 @@ const _RA_CSS = `
   transition:opacity .22s ease,transform .3s cubic-bezier(.2,1.4,.4,1)}
 .gscene.on{opacity:1;transform:scale(1)}
 .gscene svg{display:block;width:100%;height:auto}
+.livestage .ra-over{position:absolute;inset:0;z-index:3;cursor:pointer;border-radius:12px;overflow:hidden}
+.livestage .ra-over .gfra{max-width:none;height:100%;border:0;border-radius:0;box-shadow:none;animation:raIn .22s ease}
+.livestage .ra-over .gfra svg,.livestage .gscene svg{height:100%}
+.livestage .gscene{top:0!important;left:0;right:0;bottom:0;border:0;border-radius:12px;box-shadow:none;transform:none;background:#070b14}
+@keyframes raIn{from{opacity:0}to{opacity:1}}
 `;
 function _raEnsureCSS(){
   if(typeof document==="undefined")return;
@@ -85,12 +90,17 @@ function _raEl(tag,attrs,parent){ const e=document.createElementNS(_RA_NS,tag); 
 const _RA_SKIN=["#f3d2b8","#f1c7a5","#e0ac83","#c98e66","#a66d48","#7a4a2e"];
 const _RA_HAIR=["#1b130e","#3b2516","#6b4423","#2a1d14","#c9a066","#0e0e0e"];
 /* equipamento a partir das cores do clube */
+/* equipamentos com desenho (riscas, faixa…): registados pelas cores, para servirem também aos colegas criados com _raKit(c1,c2) */
+const _RA_KITREG={};
+function _raReg(k){ if(!k||!k.c1)return; const b=k.c2||"#ffffff", d=(k.t||k.m||k.shorts||k.socks)?{t:k.t||null,b,m:k.m,shorts:k.shorts,socks:k.socks}:null;
+  const trim=_raDist(k.c1,b)<70?(_raLum(k.c1)>0.55?"#151a22":"#ffffff"):b; [b,trim].forEach(x=>{ if(d)_RA_KITREG[k.c1+"|"+x]=d; else delete _RA_KITREG[k.c1+"|"+x]; }); }
 function _raKit(c1,c2,seed){
   c1=c1||"#1d4ed8"; c2=c2||"#ffffff";
   let shorts=c2; if(_raDist(c1,c2)<70) shorts=_raLum(c1)>0.55?"#151a22":"#f3f5f8";
   let trim=c2; if(_raDist(c1,c2)<70) trim=_raLum(c1)>0.55?"#151a22":"#ffffff";
   const R=_raRng(seed||Math.floor(Math.random()*1e9));
-  return {c1, c2:trim, shorts, socks:c1, skin:_RA_SKIN[Math.floor(R()*_RA_SKIN.length)], hair:_RA_HAIR[Math.floor(R()*_RA_HAIR.length)], hs:Math.floor(R()*4)};
+  const d=seed===undefined?_RA_KITREG[c1+"|"+c2]:null;
+  return {c1, c2:trim, t:d?d.t:null, b:d?d.b:null, slv:d?(d.m||c1):c1, slv2:d?(d.m||(d.t==="metades"?d.b:c1)):c1, shorts:(d&&d.shorts)||shorts, socks:(d&&d.socks)||c1, skin:_RA_SKIN[Math.floor(R()*_RA_SKIN.length)], hair:_RA_HAIR[Math.floor(R()*_RA_HAIR.length)], hs:Math.floor(R()*4)};
 }
 function _raKeeperKit(avoid,seed){
   const cands=["#a3e635","#f97316","#22d3ee","#facc15","#e879f9","#111827"];
@@ -147,9 +157,12 @@ function _raFigure(parent,kit,opts){
   const P={};
   // perna e braço de trás (mais escuros)
   P.th2=seg(dk(kit.skin),6.2); P.sh2=seg(dk(kit.socks),5.4); P.bt2=seg("#111111",4.2);
-  P.ua2=seg(dk(kit.c1),5); P.fa2=seg(dk(kit.skin),4.1); P.hn2=_raEl("circle",{r:2.6,fill:kit.gloves?dk(kit.gloves):dk(kit.skin),stroke:OL,"stroke-width":.9},g);
+  P.ua2=seg(dk(kit.slv2||kit.c1),5); P.fa2=seg(dk(kit.skin),4.1); P.hn2=_raEl("circle",{r:2.6,fill:kit.gloves?dk(kit.gloves):dk(kit.skin),stroke:OL,"stroke-width":.9},g);
   // tronco
-  P.to=seg(kit.c1,opts.belly?17:12.5); P.st=_raEl("line",{stroke:kit.c2,"stroke-width":2.6,"stroke-linecap":"round",opacity:.95},g);
+  P.to=seg(kit.c1,opts.belly?17:12.5);
+  if(kit.t){ const id="ktc"+(++_RA_UID); P.tg=_raEl("g",null,g);      // desenho da camisola, recortado pelo tronco
+    P.tg.innerHTML=`<clipPath id="${id}"><rect x="-6.2" y="-20" width="12.4" height="26" rx="6.2"/></clipPath><g clip-path="url(#${id})">${typeof kitPatternSVG==="function"?kitPatternSVG({t:kit.t,c2:kit.b},-6.2,-20,12.4,21):""}</g>`; }
+  P.st=_raEl("line",{stroke:kit.c2,"stroke-width":2.6,"stroke-linecap":"round",opacity:kit.t?0:.95},g);
   P.sp2=seg(kit.shorts,7.4); P.sp1=seg(kit.shorts,7.4);
   // perna da frente
   P.th1=seg(kit.skin,6.2); P.sh1=seg(kit.socks,5.4); P.bd1=_raEl("line",{stroke:kit.c2,"stroke-width":5.4,"stroke-linecap":"butt",opacity:.9},g); P.bt1=seg("#111111",4.2);
@@ -168,7 +181,7 @@ function _raFigure(parent,kit,opts){
   _raEl("path",{d:"M2.4 -2.4 L5 -2.9",stroke:OL,"stroke-width":.9,"stroke-linecap":"round"},P.hd);
   P.mo=_raEl("ellipse",{cx:4.4,cy:3,rx:1.4,ry:1.1,fill:"#5b1a1a",opacity:0},P.hd);
   // braço da frente
-  P.ua1=seg(kit.c1,5); P.cf1=_raEl("line",{stroke:kit.c2,"stroke-width":5,"stroke-linecap":"butt",opacity:.9},g); P.fa1=seg(kit.skin,4.1);
+  P.ua1=seg(kit.slv||kit.c1,5); P.cf1=_raEl("line",{stroke:kit.c2,"stroke-width":5,"stroke-linecap":"butt",opacity:.9},g); P.fa1=seg(kit.skin,4.1);
   P.hn1=_raEl("circle",{r:kit.gloves?3.2:2.6,fill:kit.gloves||kit.skin,stroke:OL,"stroke-width":.9},g);
   if(kit.gloves)P.hn2.setAttribute("r",3.2);
   if(opts.card){ const cc=opts.card===true?"#ef4444":opts.card; P.card=_raEl("rect",{x:-3,y:-11,width:7,height:10,rx:1,fill:cc,stroke:_raMix(cc,"#000",.45),"stroke-width":.8},g); P.cardGlow=_raEl("circle",{r:12,fill:cc,opacity:0},g); g.insertBefore(P.cardGlow,P.card); }
@@ -183,7 +196,7 @@ function _raFigure(parent,kit,opts){
     const S=[H[0]+up[0]*18,H[1]+up[1]*18], N=[H[0]+up[0]*21.5,H[1]+up[1]*21.5];
     const hdA=(p.L+p.hd), HC=[N[0]+Math.sin(hdA*D)*6.2,N[1]-Math.cos(hdA*D)*6.2];
     const tb=[H[0]+up[0]*1.5,H[1]+up[1]*1.5], tt=[H[0]+up[0]*15.5,H[1]+up[1]*15.5];
-    ln(P.to,tb,tt); P.st.setAttribute("x1",tb[0]+1.6);P.st.setAttribute("y1",tb[1]);P.st.setAttribute("x2",tt[0]+1.6);P.st.setAttribute("y2",tt[1]);
+    ln(P.to,tb,tt); if(P.tg)P.tg.setAttribute("transform",`translate(${tb[0].toFixed(2)},${tb[1].toFixed(2)}) rotate(${p.L})`); P.st.setAttribute("x1",tb[0]+1.6);P.st.setAttribute("y1",tb[1]);P.st.setAttribute("x2",tt[0]+1.6);P.st.setAttribute("y2",tt[1]);
     // pernas
     const K1=add(H,dir(p.h1),14), F1=add(K1,dir(p.h1+p.k1),13.2), T1=add(F1,dir(p.h1+p.k1+90),5.2);
     const K2=add(H,dir(p.h2),14), F2=add(K2,dir(p.h2+p.k2),13.2), T2=add(F2,dir(p.h2+p.k2+90),5.2);
@@ -239,7 +252,7 @@ function _raEnv(env){
   const night=env.night!=null?!!env.night:true, clima=env.clima||"sol", key=env.key||"relva";
   const crowd=env.crowd!=null?env.crowd:0.6, tier=env.tier!=null?env.tier:1;
   const ground = (tier>=2 && crowd<0.42) ? "muro" : (crowd<0.5||tier>=2) ? "pequena" : "grande";
-  return {night, clima, key, crowd, tier, ground, rain:clima==="chuva", sint:env.campo==="sintetico"};      // sint: marcações de futebol 7 a amarelo
+  return {night, clima, key, crowd, tier, ground, rain:clima==="chuva"};
 }
 const _RA_LOCAIS=["CAFÉ CENTRAL","TALHO SILVA","PADARIA ROSA","AUTO REPARAÇÕES","FARMÁCIA NOVA","SNACK-BAR O AMIGO","MÓVEIS DO MINHO","MERCEARIA DA PRAÇA"];
 function _raSkySVG(E,U,W,H){
@@ -307,8 +320,6 @@ function _raStageSVG(kitA,kitB,opts){
   <g class="crowd">${crowd}</g>
   ${boards}
   <g class="pitch">${pitch}<rect x="0" y="86" width="300" height="79" fill="url(#raPitchLight${U})"/>${shade}
-    ${E.sint?`<g fill="none" stroke="#ffd60a" stroke-opacity=".75" stroke-width="1.2"><g class="f7goal"><path d="M117 165 L131 151 L300 151 M172 165 L180 151 M289 165 L283 151"/></g>
-      <path class="f7side" display="none" d="M300 138 L46 138 L74 102 L300 102 M50.5 132 L122 132 L136 108 L69.5 108"/></g>`:""}
     <g class="boxlines" stroke="#ffffff" stroke-opacity="${lineOp}" stroke-width="1.3" fill="none">
       <line x1="96" y1="${G.gy}" x2="300" y2="${G.gy}"/>
       <path d="M176 ${G.gy} L170 131 L291 131 L295 ${G.gy}"/>
@@ -340,6 +351,7 @@ function _raVillage(R,E){ let s=""; for(let i=0;i<5;i++){ const x=20+i*58+R()*20
 /* ---------------- motor de cena ---------------- */
 function _raScene(container,type,opts){
   opts=opts||{};
+  _raReg(opts.opp); _raReg(opts.kit);
   const kitA=opts.kit?_raKit(opts.kit.c1,opts.kit.c2):_raKit(opts.color||"#f2c200","#ffffff");
   const kitB=opts.opp?_raKit(opts.opp.c1,opts.opp.c2):_raKit(_raDist(kitA.c1,"#f8fafc")>140?"#f8fafc":"#1e3a8a",_raDist(kitA.c1,"#f8fafc")>140?"#1e3a8a":"#f8fafc");
   const kitK=_raKeeperKit([kitA.c1,kitB.c1]);
@@ -350,12 +362,13 @@ function _raScene(container,type,opts){
   if(S.env.rain){ const R=_raRng(3); S._drops=Array.from({length:46},()=>({e:_raEl("line",{stroke:"#dbeafe","stroke-width":.7,"stroke-linecap":"round",opacity:.55},S.rainG),x:R()*330,y:R()*165,v:150+R()*70})); }
   S.tick=t=>{ if(S._drops)S._drops.forEach(d=>{ const y=(d.y+d.v*t)%175-8, x=d.x-((d.y+d.v*t)%175)*.25; d.e.setAttribute("x1",x.toFixed(1)); d.e.setAttribute("y1",y.toFixed(1)); d.e.setAttribute("x2",(x-2).toFixed(1)); d.e.setAttribute("y2",(y+7).toFixed(1)); }); };
   S.fig=(kit,o,layer)=>_raFigure(layer||S.actors,kit,o);
-  S.noGoal=()=>{ const f7=svg.querySelector(".f7side"); if(f7)f7.removeAttribute("display"); return ["goal","f7goal","posts","boxlines","pspot","raysB"].forEach(c=>{ const e=svg.querySelector("."+c); if(e)e.setAttribute("display","none"); }); };   // cenas junto à linha lateral
+  S.noGoal=()=>["goal","posts","boxlines","pspot","raysB"].forEach(c=>{ const e=svg.querySelector("."+c); if(e)e.setAttribute("display","none"); });   // cenas junto à linha lateral
   S.ball=(layer)=>_raBall(layer||S.front);
   /* efeitos comuns */
   let conf=null, rays=null, scored=-1;
   S.goalFx=(t,t0,hit)=>{                          // golo: flash, rede, bancada, placard, confete
     if(t<t0){ return; }
+    if(S.onGoal){ const f=S.onGoal; S.onGoal=null; setTimeout(f,0); }      // a bola entrou: avisa o jogo (marcador, som)
     const u=t-t0;
     S.flash.setAttribute("opacity",(u<.08?u/.08*.55:Math.max(0,.55-(u-.08)*1.6)).toFixed(2));
     if(hit){ const b=_raSeg(u,0,.18), e=_raSeg(u,.18,.7); S.bulge.setAttribute("cx",hit[0]+3*b); S.bulge.setAttribute("cy",hit[1]-1); S.bulge.setAttribute("opacity",(b*(1-e)).toFixed(2)); S.bulge.setAttribute("rx",(8+8*b).toFixed(1)); S.bulge.setAttribute("ry",(6+5*b).toFixed(1)); }
@@ -1369,14 +1382,14 @@ function showRelatoAnimType(container, type, color, opts){
   const run=(container._raRun=(container._raRun||0)+1);
   let frame;
   let SC=null;
-  try{ const S=_raScene(container,type,{color, kit:opts.kit, opp:opts.opp, env:opts.env, data:opts.data}); SC=S; const f0=_RA_SCENES[type](S); frame=t=>{ f0(t); if(S.tick)S.tick(t); }; }
+  try{ const S=_raScene(container,type,{color, kit:opts.kit, opp:opts.opp, env:opts.env, data:opts.data}); SC=S; S.onGoal=opts.onGoal||null; const f0=_RA_SCENES[type](S); frame=t=>{ f0(t); if(S.tick)S.tick(t); }; }
   catch(e){ container.hidden=true; container.innerHTML=""; return false; }
   container.hidden=false;
-  const dur=(SC&&SC.dur)||2.8; let t0=null;
-  const step=ts=>{ if(container._raRun!==run||!container.isConnected)return; if(t0==null)t0=ts; const t=Math.min((ts-t0)/1000,dur);
+  const dur=(SC&&SC.dur)||2.8, extra=dur<=4.4?(opts.extra||0):0, rate=dur/(dur+extra); let t0=null;      // extra: segundos a mais (a ação passa mais devagar); as cenas longas ficam como estão
+  const step=ts=>{ if(container._raRun!==run||!container.isConnected)return; if(t0==null)t0=ts; const t=Math.min((ts-t0)/1000*rate,dur);
     try{ frame(t); }catch(e){ return; } if(t<dur)requestAnimationFrame(step); };
   frame(0); requestAnimationFrame(step);
-  const hold = opts.hold || Math.round(dur*1000+150);
+  const hold = opts.hold || Math.round((dur+extra)*1000+150); container._raMs=hold;
   if(container._raT) clearTimeout(container._raT);
   container._raT = setTimeout(()=>{ if(container._raRun===run){ container.hidden=true; container.innerHTML=""; } }, hold);
   return true;
@@ -1396,41 +1409,43 @@ function showGoalScene(host, o){
   _raEnsureCSS();
   let box=host.querySelector(".gscene"); if(box)box.remove();
   box=document.createElement("div"); box.className="gscene"; host.appendChild(box);
+  _raReg(o.kit);
   const kit=_raKit(o.kit&&o.kit.c1,o.kit&&o.kit.c2), mate=_raKit(kit.c1,kit.c2), W=360, H=170;
   const c1=kit.c1, glow=_raLum(c1)<0.16?"#f2c200":c1, user=o.user!==false, U="g"+(++_RA_UID);
   const R=_raRng(Math.floor(Math.random()*1e6));
   const E=_raEnv(o.env), small=E.ground==="muro", skipP=E.ground==="grande"?0:(small?.7:.35);
-  let crowd=""; (small?[[52,3.2,7.8]]:[[16,2.3,6],[26,2.6,6.6],[37,2.9,7.2],[49,3.2,7.8]]).forEach((rw,i)=>{ crowd+=`<g class="gr">`;
+  let crowd=""; (small?[[52,3.2,7.8]]:[[-16,1.8,5],[-6,1.95,5.3],[5,2.1,5.6],[16,2.3,6],[26,2.6,6.6],[37,2.9,7.2],[49,3.2,7.8]]).forEach((rw,i)=>{ crowd+=`<g class="gr">`;
     for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ if(R()<skipP)continue; const col=R()<.55?kit.c1:(R()<.6?kit.c2:"#e9edf4"), sk=_RA_SKIN[Math.floor(R()*6)], arm=R()<.5;
       crowd+=`<g><circle cx="${x.toFixed(1)}" cy="${rw[0]}" r="${rw[1]}" fill="${col}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.1).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>${arm?`<line x1="${(x+rw[1]*.8).toFixed(1)}" y1="${rw[0]-1}" x2="${(x+rw[1]*1.6).toFixed(1)}" y2="${(rw[0]-rw[1]*2.4).toFixed(1)}" stroke="${sk}" stroke-width="${(rw[1]*.55).toFixed(2)}" stroke-linecap="round"/>`:""}</g>`; }
     crowd+="</g>"; });
   const scarf=`<g class="scarf">${Array.from({length:12},(_,i)=>`<rect x="${i*30}" y="0" width="15" height="7" fill="${i%2?kit.c1:kit.c2}"/>`).join("")}</g>`;
   const letters="GOLO!".split(""), lx=[178,213,248,283,316];
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="${_RA_NS}">
+  const T0=-28, TH=H-T0;      // céu/bancada a mais em cima: fica com a proporção do campo
+  box.innerHTML=`<svg viewBox="0 ${T0} ${W} ${TH}" xmlns="${_RA_NS}">
     <defs><radialGradient id="gsBg${U}" cx="30%" cy="60%" r="80%"><stop offset="0" stop-color="${_raMix(glow,"#0b1020",.25)}"/><stop offset=".55" stop-color="${_raMix(glow,"#0b1020",.75)}"/><stop offset="1" stop-color="#070b14"/></radialGradient>
       <linearGradient id="gsTxt${U}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7c2"/><stop offset=".55" stop-color="#f2c200"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs>
-    <rect width="${W}" height="${H}" fill="url(#gsBg${U})"/>
+    <rect y="${T0}" width="${W}" height="${TH}" fill="url(#gsBg${U})"/>
     <g class="rays"></g>
-    ${small?`<rect width="${W}" height="64" fill="${E.night?"#0b1428":(E.rain?"#6b7280":"#8cc4ef")}" opacity=".85"/><g transform="scale(1.2,1)" opacity=".9">${_raHills(_raRng(9))}</g>`:`<rect y="0" width="${W}" height="60" fill="#0b1020" opacity=".55"/>`}
+    ${small?`<rect y="${T0}" width="${W}" height="${64-T0}" fill="${E.night?"#0b1428":(E.rain?"#6b7280":"#8cc4ef")}" opacity=".85"/><g transform="scale(1.2,1)" opacity=".9">${_raHills(_raRng(9))}</g>`:`<rect y="${T0}" width="${W}" height="${60-T0}" fill="#0b1020" opacity=".55"/>`}
     <g class="crowd">${crowd}</g>
     ${small?`<rect y="56" width="${W}" height="9" fill="#d6d3cb"/><rect y="56" width="${W}" height="1.4" fill="#a8a29e"/>`:""}
     <g class="scarfs" transform="translate(0,56)" ${small?'visibility="hidden"':""}>${scarf}</g>
     <rect y="63" width="${W}" height="2" fill="#0b1020"/>
-    <rect y="132" width="${W}" height="38" fill="#1d7a3c"/><rect y="132" width="${W}" height="2" fill="#ffffff" opacity=".35"/>${E.sint?`<path d="M96 170 L112 154 L${W} 154" fill="none" stroke="#ffd60a" stroke-opacity=".75" stroke-width="1.6"/>`:""}
+    <rect y="132" width="${W}" height="38" fill="#1d7a3c"/><rect y="132" width="${W}" height="2" fill="#ffffff" opacity=".35"/>
     <g class="spray"></g><g class="figs"></g>
     <g class="txt" font-family="Impact,'Arial Black',Arial,sans-serif" font-weight="900" font-size="46" text-anchor="middle">${letters.map((ch,i)=>`<text class="L" x="${lx[i]}" y="92" fill="url(#gsTxt${U})" stroke="#0b1020" stroke-width="5" paint-order="stroke" opacity="0">${ch}</text>`).join("")}</g>
     <g class="rib" opacity="0"><rect x="160" y="104" width="190" height="24" rx="6" fill="${kit.c1}" stroke="#0b1020" stroke-width="1.4"/>
       <text x="255" y="121" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="13" fill="${_raLum(kit.c1)>0.6?"#0b1020":"#ffffff"}">${String(o.name||"").replace(/[<&>]/g,"")}</text></g>
     <g class="meta" opacity="0" font-family="Arial,sans-serif" font-weight="800" text-anchor="middle"><text x="255" y="148" font-size="12" fill="#e2e8f0">${(o.minute?o.minute+"'  ·  ":"")+String(o.score||"").replace(/[<&>]/g,"")}</text></g>
     <g class="conf"></g>
-    <rect class="flash" width="${W}" height="${H}" fill="#fff" opacity="0"/>
+    <rect class="flash" y="${T0}" width="${W}" height="${TH}" fill="#fff" opacity="0"/>
   </svg>`;
   const svg=box.querySelector("svg"), q=s=>svg.querySelector(s);
   const rows=[...svg.querySelectorAll(".gr")], Ls=[...svg.querySelectorAll(".L")], rib=q(".rib"), meta=q(".meta"), flash=q(".flash"), scarfs=q(".scarfs"), raysG=q(".rays"), figs=q(".figs"), spray=q(".spray"), confG=q(".conf");
   const rays=Array.from({length:12},()=>_raEl("path",{d:"M0 0 L240 -18 L240 18Z",fill:glow,opacity:.13},raysG));
   const sc=_raFigure(figs,kit), m1=_raFigure(figs,mate), m2=_raFigure(figs,_raKit(kit.c1,kit.c2));
   const cel=o.celeb||_RA_CELEBS[Math.floor(Math.random()*_RA_CELEBS.length)], gy=160, s=1.55;
-  const conf=[]; if(user){ const cols=[kit.c1,kit.c2,"#f2c200","#ffffff"]; for(let i=0;i<40;i++)conf.push({e:_raEl("rect",{width:3.4,height:5.6,rx:.8,fill:cols[i%4]},confG),x:R()*W,y:-10-R()*60,vx:(R()-.5)*40,vy:30+R()*40,r:R()*360,vr:(R()-.5)*700}); }
+  const conf=[]; if(user){ const cols=[kit.c1,kit.c2,"#f2c200","#ffffff"]; for(let i=0;i<40;i++)conf.push({e:_raEl("rect",{width:3.4,height:5.6,rx:.8,fill:cols[i%4]},confG),x:R()*W,y:-38-R()*60,vx:(R()-.5)*40,vy:30+R()*40,r:R()*360,vr:(R()-.5)*700}); }
   const sprayP=[]; for(let i=0;i<14;i++)sprayP.push({e:_raEl("circle",{r:1.2+R()*1.6,fill:R()<.5?"#6b4f2a":"#2f9e57",opacity:0},spray),vx:-20-R()*50,vy:-30-R()*50});
   const frame=t=>{
     raysG.setAttribute("transform",`translate(96,120) rotate(${(t*30).toFixed(1)})`); rays.forEach((p,i)=>p.setAttribute("transform",`rotate(${i*30})`));
@@ -1456,7 +1471,7 @@ function showGoalScene(host, o){
     else { sc.set(96,gy-Math.max(0,Math.sin(_raSeg(t,.2,.6)*Math.PI))*10,s,_raMixPose(_RA_P.stand,_RA_P.kRoar,_raSeg(t,.25,.5)),false); }
   };
   frame(0); requestAnimationFrame(()=>box.classList.add("on"));
-  let t0=null; const run=(box._run=1), dur=2.55;
+  let t0=null; const run=(box._run=1), dur=o.dur||3;
   const step=ts=>{ if(!box.isConnected)return; if(t0==null)t0=ts; const t=Math.min((ts-t0)/1000,dur); frame(t); if(t<dur)requestAnimationFrame(step); else { box.classList.remove("on"); setTimeout(()=>{ try{box.remove();}catch(e){} },320); } };
   requestAnimationFrame(step);
   return true;
@@ -1470,6 +1485,7 @@ function showGoalScene(host, o){
 function showWalkout(host,o){
   o=o||{}; if(!host||(typeof animOn==="function"&&!animOn())){ if(o.onDone)o.onDone(); return false; }
   _raEnsureCSS();
+  _raReg(o.away); _raReg(o.home);
   const W=360,H=200, hk=_raKit(o.home&&o.home.c1,o.home&&o.home.c2), ak=_raKit(o.away&&o.away.c1,o.away&&o.away.c2), E=_raEnv(o.env), R=_raRng(Math.floor(Math.random()*1e6)), U="w"+(++_RA_UID);
   const esc=t=>String(t||"").replace(/[<&>]/g,"");
   const box=document.createElement("div"); box.className="gscene walkout"; box.style.cssText="top:40px;pointer-events:auto;cursor:pointer"; host.appendChild(box);
@@ -1503,7 +1519,6 @@ function showWalkout(host,o){
     <rect y="86" width="${W}" height="114" fill="${E.key==="sand"?"#b0824c":E.key==="mud"?"#45663a":E.key==="relva_gasta"?"#567f3e":"#1f8040"}"/>
     <rect y="86" width="${W}" height="14" fill="#000" opacity=".12"/>
     ${[0,1,2,3,4].map(i=>`<rect y="${100+i*20}" width="${W}" height="10" fill="#ffffff" opacity=".04"/>`).join("")}
-    ${E.sint?`<path d="M0 110 L${W} 110" stroke="#ffffff" stroke-opacity=".6" stroke-width="1.8"/><path d="M${W} 136 L152 136 L119 200 M143.8 152 L214 152 L198 186 L126.2 186" fill="none" stroke="#ffd60a" stroke-opacity=".75" stroke-width="1.6"/>`:""}
     ${bld}
     <g class="actB"></g>${rail}<g class="actF"></g>
     <g class="chyron" opacity="0"><rect x="96" y="4" width="240" height="22" rx="5" fill="#0b1020" stroke="#334155"/>
@@ -1575,7 +1590,7 @@ function _raCup(g,scale){ const c=_raEl("g",null,g);
     <rect x="-1.8" y="-9" width="3.6" height="5" fill="#d4a800"/><rect x="-6" y="-4" width="12" height="4" rx="1" fill="#f2c200" stroke="#7c5b00" stroke-width=".8"/>
     <ellipse cx="-3" cy="-21" rx="1.6" ry="3" fill="#fff8c4" opacity=".7"/>`; return c; }
 function trophySceneBuild(host,o){
-  o=o||{}; const W=360,H=240, kit=_raKit(o.kit&&o.kit.c1,o.kit&&o.kit.c2), kind=o.kind||"champ", R=_raRng(o.seed||Math.floor(Math.random()*1e6)), U="t"+(++_RA_UID);
+  o=o||{}; _raReg(o.kit); const W=360,H=240, kit=_raKit(o.kit&&o.kit.c1,o.kit&&o.kit.c2), kind=o.kind||"champ", R=_raRng(o.seed||Math.floor(Math.random()*1e6)), U="t"+(++_RA_UID);
   const gold="#f2c200", cols=[kit.c1,kit.c2,gold,"#ffffff"];
   let crowd=""; [[96,2.4,6.4],[106,2.6,6.9],[117,2.8,7.4]].forEach(rw=>{ crowd+=`<g class="tcr">`; for(let x=2+R()*4;x<W;x+=rw[2]+R()*2){ const c=R()<.6?kit.c1:(R()<.6?kit.c2:"#e9edf4"), sk=_RA_SKIN[Math.floor(R()*6)];
     crowd+=`<circle cx="${x.toFixed(1)}" cy="${rw[0]}" r="${rw[1]}" fill="${c}"/><circle cx="${x.toFixed(1)}" cy="${(rw[0]-rw[1]*1.05).toFixed(1)}" r="${(rw[1]*.62).toFixed(2)}" fill="${sk}"/>${R()<.45?`<line x1="${(x+rw[1]*.7).toFixed(1)}" y1="${rw[0]-1}" x2="${(x+rw[1]*1.4).toFixed(1)}" y2="${(rw[0]-rw[1]*2.4).toFixed(1)}" stroke="${sk}" stroke-width="${(rw[1]*.5).toFixed(2)}" stroke-linecap="round"/>`:""}`; } crowd+="</g>"; });

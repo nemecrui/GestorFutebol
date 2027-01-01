@@ -76,6 +76,12 @@ Ideias novas (discutidas, ainda por entrar):
 6. 🔧–🏗️ **Instalações/infraestruturas** — treino, dep. médico (menos lesões), academia, estádio (receita).
 7. ⚡ **Resumo/destaques do jogo** — recap em texto dos momentos-chave (bom para quem simula).
 
+## Visual do jogo ao vivo (jan/2027)
+- ✅ 🔧 **Palco único** — entrada, campo, jogada e festejo no mesmo sítio, um de cada vez; momentos mais longos; toca para saltar.
+- ✅ 🔧 **Jogadores no campo da bola** — os 22 em pontos nas cores dos clubes, com a tática, passes, pressão, penáltis, livres com barreira, expulsões e trocas (`minipitch.js`, parte SIM).
+- ✅ 🔧 **Equipamentos a sério** — 8 padrões (riscas, aros, metades, faixa…), mangas, calções, meias e alternativo; escolhidos no editor (`GAME_DATA.equipamentos` em `plantel.js`, desenho em `avatar.js`).
+- ✅ 🔧 **Intervalo ilustrado** — balneário com a equipa e o mister; muda com o resultado, o tom da palestra e a reação (`showHalfTime` em `momentos.js`).
+
 ## Mais vida & entretenimento (gráfico) 🎬
 Ideias para dar mais imagem e diversão ao jogo (tudo viável no PWA, SVG/Canvas, sem backend).
 
