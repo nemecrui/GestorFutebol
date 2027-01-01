@@ -268,7 +268,7 @@ GAME_DATA.rosters = {
     {n:"André Ribeiro", p:"MC", idade:22, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"S", nivel:10, attrs:{pas:15, cri:14, pos:14}},
     {n:"Júlio Gomes", p:"MO", idade:21, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"T", nivel:10, attrs:{cri:16, pas:14}},
     {n:"Simão Pereira", p:"MO", idade:21, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"S", nivel:10, attrs:{pas:14, cri:13}},
-    {n:"Costinha", p:"MO", idade:19, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"E", nivel:12, attrs:{pas:15, dri:15, cri:15}},
+    {n:"Costinha", p:"MO", idade:19, pele:2, cabelo:"preto", penteado:"caracois", barba:"nenhuma", esc:"E", nivel:12, attrs:{pas:15, dri:15, cri:15}},
     {n:"Carlos Lima", p:"ME", idade:23, pele:5, cabelo:"preto", penteado:"caracois", barba:"nenhuma", esc:"S", nivel:10},
     {n:"Daniil Levytsky", p:"PL", idade:17, pele:1, cabelo:"loiro", penteado:"risca", barba:"nenhuma", esc:"S", nivel:10},
     {n:"Tiago Cunha", p:"ED", idade:23, pele:2, cabelo:"castanho", penteado:"caracois", barba:"nenhuma", esc:"R", nivel:10, attrs:{rem:15}},
