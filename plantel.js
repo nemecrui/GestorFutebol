@@ -147,11 +147,11 @@ GAME_DATA.rosters = {
     {n:"João Azevedo", p:"GR", idade:26, pele:3, cabelo:"castanho", penteado:"risca", barba:"barba", esc:"T", nivel:15},
     {n:"Fernando Vasconcelos", p:"GR", idade:19, pele:5, cabelo:"preto", penteado:"curto", barba:"nenhuma", esc:"R", nivel:12},
     {n:"Diogo Oliveira", p:"DC", idade:26, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"S", nivel:13},
-    {n:"Nuno Martins", p:"LD", idade:25, pele:3, cabelo:"preto", penteado:"risca", barba:"curta", esc:"T", nivel:15},
+    {n:"Nuno Martins", p:"DC", idade:25, pele:3, cabelo:"preto", penteado:"risca", barba:"curta", esc:"T", nivel:15},
     {n:"Rodrigo Oliveira", p:"LD", idade:21, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"S", nivel:13},
     {n:"Guilherme Cunha", p:"LE", idade:19, pele:2, cabelo:"preto", penteado:"curto", barba:"nenhuma", esc:"T", nivel:15},
     {n:"João Vilaça", p:"DC", idade:29, pele:2, cabelo:"preto", penteado:"risca", barba:"curta", esc:"S", nivel:13},
-    {n:"Rui Araujo", p:"DC", idade:30, pele:2, cabelo:"castanho", penteado:"risca", barba:"curta", esc:"R", nivel:12},
+    {n:"Rui Araujo", p:"LE", idade:30, pele:2, cabelo:"castanho", penteado:"risca", barba:"curta", esc:"R", nivel:12},
     {n:"Castanheira", p:"DC", idade:36, pele:3, cabelo:"preto", penteado:"risca", barba:"curta", esc:"S", nivel:13},
     {n:"Afonso Saldanha", p:"MC", idade:22, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"T", nivel:15},
     {n:"Manecas", p:"MC", idade:22, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"T", nivel:15},
@@ -161,7 +161,7 @@ GAME_DATA.rosters = {
     {n:"Diogo Sousa", p:"MC", idade:22, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"T", nivel:15},
     {n:"Pedro Machado", p:"ED", idade:23, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"T", nivel:15},
     {n:"Rafa Ferreira", p:"PL", idade:26, pele:2, cabelo:"preto", penteado:"risca", barba:"curta", esc:"E", nivel:17},
-    {n:"Duarte Pereira", p:"ED", idade:24, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"T", nivel:15},
+    {n:"Duarte Pereira", p:"LD", idade:24, pele:2, cabelo:"preto", penteado:"risca", barba:"cavanhaque", esc:"T", nivel:15},
     {n:"Jorge Seara", p:"EE", idade:22, pele:2, cabelo:"preto", penteado:"risca", barba:"nenhuma", esc:"T", nivel:15},
     {n:"Denilson Campos", p:"EE", idade:28, pele:5, cabelo:"preto", penteado:"curto", barba:"cavanhaque", esc:"T", nivel:14},
     {n:"Jerry Fernandes", p:"EE", idade:25, pele:5, cabelo:"preto", penteado:"comprido", barba:"cavanhaque", esc:"T", nivel:14}
@@ -720,7 +720,8 @@ GAME_DATA.campos = Object.assign({}, GAME_DATA.campos, {
 GAME_DATA.equipamentos = {
   "Os Sandinenses GDRC": {"t":"lisa","a":"#5bb4ec","b":"#1d4ed8","mei":"#1d4ed8"},
   "CDC Viatodos": {"t":"lisa","a":"#16a34a","b":"#facc15","m":"#facc15","cal":"#14532d","mei":"#facc15"},
-  "CD Maximinense": {"t":"riscas","cal":"#c1121f"}
+  "CD Maximinense": {"t":"riscas","cal":"#c1121f"},
+  "SuperBraga": {"t":"lisa","m":"#ffffff","alt":{"t":"lisa","a":"#ffffff","b":"#ffffff","cal":"#ffffff"}}
 };
 
 /* ---- EMBLEMAS ---- (só clubes que autorizaram) ficheiros na pasta crests/; sem emblema, o jogo usa as cores do clube. */
