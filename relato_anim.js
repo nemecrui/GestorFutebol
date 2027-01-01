@@ -239,7 +239,7 @@ function _raEnv(env){
   const night=env.night!=null?!!env.night:true, clima=env.clima||"sol", key=env.key||"relva";
   const crowd=env.crowd!=null?env.crowd:0.6, tier=env.tier!=null?env.tier:1;
   const ground = (tier>=2 && crowd<0.42) ? "muro" : (crowd<0.5||tier>=2) ? "pequena" : "grande";
-  return {night, clima, key, crowd, tier, ground, rain:clima==="chuva"};
+  return {night, clima, key, crowd, tier, ground, rain:clima==="chuva", sint:env.campo==="sintetico"};      // sint: marcações de futebol 7 a amarelo
 }
 const _RA_LOCAIS=["CAFÉ CENTRAL","TALHO SILVA","PADARIA ROSA","AUTO REPARAÇÕES","FARMÁCIA NOVA","SNACK-BAR O AMIGO","MÓVEIS DO MINHO","MERCEARIA DA PRAÇA"];
 function _raSkySVG(E,U,W,H){
@@ -307,6 +307,8 @@ function _raStageSVG(kitA,kitB,opts){
   <g class="crowd">${crowd}</g>
   ${boards}
   <g class="pitch">${pitch}<rect x="0" y="86" width="300" height="79" fill="url(#raPitchLight${U})"/>${shade}
+    ${E.sint?`<g fill="none" stroke="#ffd60a" stroke-opacity=".75" stroke-width="1.2"><g class="f7goal"><path d="M117 165 L131 151 L300 151 M172 165 L180 151 M289 165 L283 151"/></g>
+      <path class="f7side" display="none" d="M300 138 L46 138 L74 102 L300 102 M50.5 132 L122 132 L136 108 L69.5 108"/></g>`:""}
     <g class="boxlines" stroke="#ffffff" stroke-opacity="${lineOp}" stroke-width="1.3" fill="none">
       <line x1="96" y1="${G.gy}" x2="300" y2="${G.gy}"/>
       <path d="M176 ${G.gy} L170 131 L291 131 L295 ${G.gy}"/>
@@ -348,7 +350,7 @@ function _raScene(container,type,opts){
   if(S.env.rain){ const R=_raRng(3); S._drops=Array.from({length:46},()=>({e:_raEl("line",{stroke:"#dbeafe","stroke-width":.7,"stroke-linecap":"round",opacity:.55},S.rainG),x:R()*330,y:R()*165,v:150+R()*70})); }
   S.tick=t=>{ if(S._drops)S._drops.forEach(d=>{ const y=(d.y+d.v*t)%175-8, x=d.x-((d.y+d.v*t)%175)*.25; d.e.setAttribute("x1",x.toFixed(1)); d.e.setAttribute("y1",y.toFixed(1)); d.e.setAttribute("x2",(x-2).toFixed(1)); d.e.setAttribute("y2",(y+7).toFixed(1)); }); };
   S.fig=(kit,o,layer)=>_raFigure(layer||S.actors,kit,o);
-  S.noGoal=()=>["goal","posts","boxlines","pspot","raysB"].forEach(c=>{ const e=svg.querySelector("."+c); if(e)e.setAttribute("display","none"); });   // cenas junto à linha lateral
+  S.noGoal=()=>{ const f7=svg.querySelector(".f7side"); if(f7)f7.removeAttribute("display"); return ["goal","f7goal","posts","boxlines","pspot","raysB"].forEach(c=>{ const e=svg.querySelector("."+c); if(e)e.setAttribute("display","none"); }); };   // cenas junto à linha lateral
   S.ball=(layer)=>_raBall(layer||S.front);
   /* efeitos comuns */
   let conf=null, rays=null, scored=-1;
@@ -1414,7 +1416,7 @@ function showGoalScene(host, o){
     ${small?`<rect y="56" width="${W}" height="9" fill="#d6d3cb"/><rect y="56" width="${W}" height="1.4" fill="#a8a29e"/>`:""}
     <g class="scarfs" transform="translate(0,56)" ${small?'visibility="hidden"':""}>${scarf}</g>
     <rect y="63" width="${W}" height="2" fill="#0b1020"/>
-    <rect y="132" width="${W}" height="38" fill="#1d7a3c"/><rect y="132" width="${W}" height="2" fill="#ffffff" opacity=".35"/>
+    <rect y="132" width="${W}" height="38" fill="#1d7a3c"/><rect y="132" width="${W}" height="2" fill="#ffffff" opacity=".35"/>${E.sint?`<path d="M96 170 L112 154 L${W} 154" fill="none" stroke="#ffd60a" stroke-opacity=".75" stroke-width="1.6"/>`:""}
     <g class="spray"></g><g class="figs"></g>
     <g class="txt" font-family="Impact,'Arial Black',Arial,sans-serif" font-weight="900" font-size="46" text-anchor="middle">${letters.map((ch,i)=>`<text class="L" x="${lx[i]}" y="92" fill="url(#gsTxt${U})" stroke="#0b1020" stroke-width="5" paint-order="stroke" opacity="0">${ch}</text>`).join("")}</g>
     <g class="rib" opacity="0"><rect x="160" y="104" width="190" height="24" rx="6" fill="${kit.c1}" stroke="#0b1020" stroke-width="1.4"/>
@@ -1501,6 +1503,7 @@ function showWalkout(host,o){
     <rect y="86" width="${W}" height="114" fill="${E.key==="sand"?"#b0824c":E.key==="mud"?"#45663a":E.key==="relva_gasta"?"#567f3e":"#1f8040"}"/>
     <rect y="86" width="${W}" height="14" fill="#000" opacity=".12"/>
     ${[0,1,2,3,4].map(i=>`<rect y="${100+i*20}" width="${W}" height="10" fill="#ffffff" opacity=".04"/>`).join("")}
+    ${E.sint?`<path d="M0 110 L${W} 110" stroke="#ffffff" stroke-opacity=".6" stroke-width="1.8"/><path d="M${W} 136 L152 136 L119 200 M143.8 152 L214 152 L198 186 L126.2 186" fill="none" stroke="#ffd60a" stroke-opacity=".75" stroke-width="1.6"/>`:""}
     ${bld}
     <g class="actB"></g>${rail}<g class="actF"></g>
     <g class="chyron" opacity="0"><rect x="96" y="4" width="240" height="22" rx="5" fill="#0b1020" stroke="#334155"/>

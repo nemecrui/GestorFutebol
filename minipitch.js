@@ -4,7 +4,7 @@
    Mini-campo do jogo ao vivo + AMBIENTE DE ESTÁDIO (bancada com
    público nas cores do clube, dia/noite com holofotes). A bola
    segue a posse/ataques e pisca no golo. Piso de st.pitch.key.
-   opts = { key, night, crowd(0..1), homeC1, homeC2, awayC1, awayC2 }
+   opts = { key, sint (sintético: marcações de futebol 7 a amarelo), night, crowd(0..1), homeC1, homeC2, awayC1, awayC2 }
    Carregado ANTES do ui.js.
    ============================================================ */
 function buildMiniPitch(container, opts){
@@ -31,6 +31,7 @@ function buildMiniPitch(container, opts){
     <g id="mpfield" transform="translate(0,26)">
       <rect id="mpbase" width="400" height="166" fill="url(#mp_relva)"/>
       <g id="mpstripes"></g><g id="mppatch"></g>
+      <g id="mpf7" fill="none" stroke="#ffd60a" stroke-opacity=".72" stroke-width="1.3" style="display:none"><rect x="87" y="37" width="226" height="92"/><circle cx="200" cy="83" r="15"/><path d="M87 54 h42 v58 h-42 M313 54 h-42 v58 h42"/></g>
       <g id="mplines" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2">
         <rect x="12" y="10" width="376" height="146" rx="2"/><line x1="200" y1="10" x2="200" y2="156"/>
         <circle cx="200" cy="83" r="25"/><rect x="12" y="48" width="46" height="70"/><rect x="342" y="48" width="46" height="70"/>
@@ -171,6 +172,7 @@ function buildMiniPitch(container, opts){
   }
   function reset(){ ballTo(200,83,300); }
 
+  if(opts.sint)q("#mpf7").style.display="";      // campo de futebol 7 centrado no círculo central, na mesma direção
   ambience(!!opts.night, opts.crowd); setSurface(key0); ballTo(200,83,0);
   return {setSurface, toZone, goal, reset, ambience, cheer, tifo, celebrate, setAnim:v=>{anim=v;}};
 }

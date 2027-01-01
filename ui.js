@@ -1392,7 +1392,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   function showAnimSide(type,side,data){ if(typeof showRelatoAnimType!=="function"||!animEl)return; const cl=side==="H"?home:away, op=side==="H"?away:home; showRelatoAnimType(animEl,type,cl.c1,{kit:{c1:cl.c1,c2:cl.c2},opp:{c1:op.c1,c2:op.c2},env:animEnv,data}); }
   function showAnimType(type){ if(typeof showRelatoAnimType!=="function"||!animEl||!type)return; showRelatoAnimType(animEl,type,home.c1,{kit:{c1:home.c1,c2:home.c2},opp:{c1:away.c1,c2:away.c2},env:animEnv}); }
   const fieldEl=mo.querySelector("#liveField"); let mp=null;
-  if(fieldEl && typeof buildMiniPitch==="function" && animOn()){ mp=buildMiniPitch(fieldEl,{ key:(st.pitch&&st.pitch.key)||"relva", night:!!(st.pitch&&st.pitch.night), crowd:(st.pitch&&st.pitch.crowd!=null)?st.pitch.crowd:0.4, homeC1:home.c1, homeC2:home.c2, awayC1:away.c1, awayC2:away.c2 }); mp.setAnim(animOn());
+  if(fieldEl && typeof buildMiniPitch==="function" && animOn()){ mp=buildMiniPitch(fieldEl,{ key:(st.pitch&&st.pitch.key)||"relva", sint:!!(st.pitch&&st.pitch.campo==="sintetico"), night:!!(st.pitch&&st.pitch.night), crowd:(st.pitch&&st.pitch.crowd!=null)?st.pitch.crowd:0.4, homeC1:home.c1, homeC2:home.c2, awayC1:away.c1, awayC2:away.c2 }); mp.setAnim(animOn());
     if(mp && (isDerby(home.gid,away.gid)||cup||Math.random()<0.15)){ setTimeout(()=>{ if(mp)mp.tifo("H"); },700); } } else if(fieldEl){ fieldEl.style.display="none"; }
   let timer,pauseUntil=0,paused=false,htDone=false,mom=50,momSumH=0,momSumA=0,commentHold=0,windowsUsed=0;
   let seqActive=false,seqTimer=null,seqSkip=null,evQueue=[],lastSeqAt=-99999,possSide=null,speed=1;
