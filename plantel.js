@@ -705,8 +705,12 @@ GAME_DATA.campos = Object.assign({}, GAME_DATA.campos, {
   "ACDR Tibães": "pelado",
   "GD Nogueira": "pelado",
   "GDC Gualtar": "pelado",
+  "SuperBraga": "pelado",
   "Soarense SC": "sintetico",
+  "AD Palmeira": "pelado",
+  "GDR Semelhe": "pelado",
   "Os Regadinhas": "sintetico",
+  "Os Maikes FC Fraião": "pelado",
   "Ribeirão FC": "relva"
 });
 
