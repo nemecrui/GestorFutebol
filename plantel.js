@@ -400,3 +400,49 @@ GAME_DATA.rosters = {
     {n:"Clarinha", p:"PL", idade:18, esc:"T", nivel:8}
   ]
 };
+
+/* ---- TREINADORES E ADJUNTOS ---- quem não estiver aqui recebe um nome gerado.
+   No clube que estás a treinar, o treinador és tu; os adjuntos são os reais. */
+GAME_DATA.treinadores = Object.assign({}, GAME_DATA.treinadores, {
+  "Os Sandinenses GDRC": {n:"José Faria", adjuntos:["José Ribeiro", "Tiago Silva", "Vítor Machado", "André Maçaira"]},
+  "AD Esposende": {n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"]},
+  "ATL Cabeceirense": {n:"Zé Rui Moreira", adjuntos:["Zé Henrique", "Nuno Costa", "Filipe Coelho", "Bernardino Salsinha"]},
+  "CD Maximinense": {n:"Tiago Cerqueira", adjuntos:["João Costa", "Tiago Teixeira"]},
+  "GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"]},
+  "MJ Póvoa": {n:"Tita", adjuntos:["Hugo Fernandes"]},
+  "FC Prazins Corvite": {n:"Adriano Araújo", adjuntos:["Miguel Oliveira", "Marcos Pereira"]}
+});
+
+/* ---- NOME DO CAMPO de cada equipa ---- */
+GAME_DATA.estadios = {
+
+};
+
+/* ---- EMBLEMAS ---- (só clubes que autorizaram) ficheiros na pasta crests/; sem emblema, o jogo usa as cores do clube. */
+GAME_DATA.crests = Object.assign({}, GAME_DATA.crests, {
+  "Os Sandinenses GDRC": "crests/Os_Sandinenses.png",
+  "AD Oliveirense": "crests/AD_Oliveirense.png",
+  "GDU Torcatense": "crests/GDU_Torcatense.png",
+  "AD Esposende": "crests/AD_Esposende.png",
+  "FC Roriz": "crests/FC_Roriz.png",
+  "GD Figueiredo": "crests/GD_Figueiredo.png",
+  "CDC Viatodos": "crests/CDC_Viatodos.png",
+  "ATL Cabeceirense": "crests/ATL_Cabeceirense.png",
+  "Sequeirense FC": "crests/Sequeirense_FC.png",
+  "Antas FC": "crests/Antas_FC.png",
+  "Realense FC": "crests/Realense_FC.png",
+  "CD Maximinense": "crests/Maximinense.png",
+  "GD Guisande": "crests/GD_Guisande.png",
+  "MJ Póvoa": "crests/MJ_Povoa.png",
+  "GD Adaúfe": "crests/GD_Adaufe.png",
+  "ACDR Oleiros": "crests/ACDR_Oleiros.png",
+  "ACRD Arsenal Crespos": "crests/ArsenalCrespos.png",
+  "GD Serzedelo": "crests/GD_Serzedelo.png",
+  "FC Prazins Corvite": "crests/FC_Prazins_Corvite.png",
+  "GDU Torcatense \"B\"": "crests/GDU_Torcatense.png",
+  "GCD Águias Negras Tabuadelo": "crests/GCD_Aguias_Negras_Tabuadelo.png",
+  "GD Gemeos": "crests/GD_Gemeos.png",
+  "GDC Serafão": "crests/GDC_Serafão.png",
+  "Soarense SC": "crests/Soarense_SC.png",
+  "Os Regadinhas": "crests/Os_Regadinhas.png"
+});

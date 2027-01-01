@@ -25,7 +25,7 @@ function _mcCrestSrc(cl){ return (typeof crestOf==="function")?crestOf(cl):null;
 /* emblema num círculo branco (ou as cores do clube com a sigla, se não houver emblema) */
 function _mcCrest(x,img,cl,cx,cy,r,ring,ringW){
   x.save(); x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.closePath(); x.fillStyle="#ffffff"; x.fill(); x.clip();
-  if(img){ const pad=r*0.16; x.drawImage(img,cx-r+pad,cy-r+pad,2*(r-pad),2*(r-pad)); }
+  if(img){ const S=2*r*0.84, iw=img.naturalWidth||img.width||1, ih=img.naturalHeight||img.height||1, k=Math.min(S/Math.max(iw,ih), Math.min(iw,ih)/Math.max(iw,ih)<0.9?2*r*0.98/Math.hypot(iw,ih):1e9); x.drawImage(img,cx-iw*k/2,cy-ih*k/2,iw*k,ih*k); }      // sem deformar
   else { const c1=(cl&&cl.c1)||"#1d4ed8", c2=(cl&&cl.c2)||"#ffffff", t=(cl&&cl.short)||"";
     x.fillStyle=c1; x.fillRect(cx-r,cy-r,r,2*r); x.fillStyle=c2; x.fillRect(cx,cy-r,r,2*r);
     x.textAlign="center"; x.lineWidth=Math.max(3,r*0.09); x.strokeStyle="#0a0e14"; x.fillStyle="#ffffff";
@@ -74,7 +74,7 @@ function mcInfoFromLive(st,r,motm){
   let mo=null;
   if(motm&&motm.p){ mo={p:motm.p,club:motm.club,name:motm.p.name,pos:motm.p.pos,fem:!!motm.p.fem,short:motm.club?motm.club.short:"",g:motm.g||0,
     rt:(motm.side===st.userSide&&motm.p.lastRating!=null)?motm.p.lastRating:null}; }
-  return {home,away,hg:r.hg,ag:r.ag,userSide:st.userSide||null,comp:st.compLabel||"",hadET:!!r.hadET,goals:ev.goals,reds:ev.reds,motm:mo};
+  return {home,away,hg:r.hg,ag:r.ag,userSide:st.userSide||null,comp:st.compLabel||"",venue:st.venue||"",hadET:!!r.hadET,goals:ev.goals,reds:ev.reds,motm:mo};
 }
 /* a partir do último jogo do campeonato (serve também para quem usa "Simular") */
 function mcInfoFromLast(){
@@ -92,7 +92,7 @@ function mcInfoFromLast(){
       const sc=g*2.2+rate+(typeof ability==="function"?ability(p)/25:0)+gk;
       if(sc>bs){ bs=sc; best={p,club:cl,name:p.name,pos:p.pos,fem:!!p.fem,short:cl.short,g,rt:(side===L.userSide&&p.lastRating!=null)?p.lastRating:null}; } }); });
   const comp=(L.dv?L.dv:"")+(L.wk?(L.dv?" · ":"")+"Jornada "+L.wk:"");
-  return {home,away,hg:L.hg,ag:L.ag,userSide:L.userSide||null,comp,hadET:!!L.hadET,goals:ev.goals,reds:ev.reds,motm:best};
+  return {home,away,hg:L.hg,ag:L.ag,userSide:L.userSide||null,comp,venue:(typeof estadioOf==="function"?estadioOf(home):""),hadET:!!L.hadET,goals:ev.goals,reds:ev.reds,motm:best};
 }
 
 /* ---------- cartão de fim de jogo (1080x1350) ---------- */
@@ -109,12 +109,13 @@ async function buildMatchCard(info){
   _mcFrame(x,S,H);
   x.textAlign="center";
   x.fillStyle="#f2c200"; x.font="800 26px Arial"; _mcSpaced(x,"GESTOR DE FUTEBOL",S/2,92,6);
-  if(info.comp){ x.fillStyle="#cdd8ea"; _mcFit(x,info.comp.toUpperCase(),900,28,"700"); x.fillText(info.comp.toUpperCase(),S/2,140); }
+  if(info.comp){ x.fillStyle="#cdd8ea"; _mcFit(x,info.comp.toUpperCase(),900,28,"700"); x.fillText(info.comp.toUpperCase(),S/2,info.venue?127:140); }
+  if(info.venue){ x.fillStyle="#9fb0c8"; _mcFit(x,info.venue,800,24,"700"); x.fillText(info.venue,S/2,158); }
   // palavra do resultado (do ponto de vista do utilizador)
   const us=info.userSide, gf=us==="H"?info.hg:info.ag, ga=us==="H"?info.ag:info.hg;
   let word="RESULTADO FINAL", wc="#eaf1f8";
   if(us){ if(gf>ga){ word=gf-ga>=3?"GOLEADA!":"VITÓRIA!"; wc="#22c55e"; } else if(gf<ga){ word="DERROTA"; wc="#ef4444"; } else { word="EMPATE"; wc="#f5c518"; } }
-  x.fillStyle=wc; _mcFit(x,word,900,104,"800"); x.fillText(word,S/2,255);
+  x.fillStyle=wc; _mcFit(x,word,900,104,"800"); x.fillText(word,S/2,info.venue?272:255);
   // emblemas + resultado
   _mcCrest(x,ih,home,230,470,115); _mcCrest(x,ia,away,850,470,115);
   const sc=info.hg+" – "+info.ag; x.fillStyle="#ffffff"; x.shadowColor="rgba(0,0,0,.55)"; x.shadowBlur=18;

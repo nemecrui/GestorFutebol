@@ -309,7 +309,8 @@ function openCoach(){
 function textOn(hex){const c=hex.replace("#","");const r=parseInt(c.substr(0,2),16),g=parseInt(c.substr(2,2),16),b=parseInt(c.substr(4,2),16);return (0.299*r+0.587*g+0.114*b)>150?"#111":"#fff";}
 function ratingClass(v){return v>=72?"r-hi":v>=60?"r-mid":"r-lo";}
 function posClass(pos){return "pos-"+GROUP[pos];}
-function crestOf(cl){ return (cl&&cl.crest) || (typeof GAME_DATA!=="undefined"&&GAME_DATA.crests&&cl&&GAME_DATA.crests[cl.name])||null; }
+function crestOf(cl){ return (typeof GAME_DATA!=="undefined"&&GAME_DATA.crests&&cl&&GAME_DATA.crests[cl.name]) || (cl&&cl.crest)||null; }
+function escHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function refModeNow(){ try{ return String((G&&G.refMode)||(typeof GAME_DATA!=="undefined"&&GAME_DATA&&GAME_DATA.arbitragem)||"moderada").toLowerCase(); }catch(e){ return "moderada"; } }
 function refModeLabel(m){ m=(m||refModeNow()); return m==="off"?"desligada":(m==="suave"?"suave":"moderada"); }
 function crestAlt(cl){ return String((cl&&cl.name)||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
@@ -786,6 +787,7 @@ function viewHome(){
     const opp=myClubs()[next.opp], home=next.home?c:opp, away=next.home?opp:c;
     h+=`<div class="card"><h2>${d.name} · Jornada ${d.week+1} · ${G.date}</h2>
       <div class="fx"><div class="t">${clubTagFull(home)}</div><div class="sc">${next.home?"CASA":"FORA"}</div><div class="t a">${clubTagFull(away)}</div></div>
+      ${estadioOf(home)?`<div class="center muted" style="font-size:11px;margin:4px 0 2px">🏟️ ${escHtml(estadioOf(home))}</div>`:""}
       ${isDerby(c.gid,opp.gid)?`<div class="center" style="margin:4px 0 2px"><span style="background:linear-gradient(180deg,#ef4657,#b3121f);color:#fff;font-weight:800;font-size:11px;padding:2px 10px;border-radius:20px;letter-spacing:1px">🔥 DÉRBI</span></div>`:""}
       ${(G.rival&&opp.gid===G.rival.gid)?`<div class="center" style="margin:2px 0"><span style="background:linear-gradient(180deg,#3b8cff,#1d4ed8);color:#fff;font-weight:800;font-size:11px;padding:2px 10px;border-radius:20px;letter-spacing:1px">🗣️ RIVAL DA ÉPOCA</span></div>`:""}
       ${(function(){const iss=lineupIssues(c);if(iss.ok)return "";const nm=c.squad.filter(p=>(c.susp||[]).includes(p.id)).map(p=>p.name);return `<div class="center" style="color:var(--red);font-size:12px;margin:6px 0">⚠ Onze inválido${iss.sus?` — suspenso(s): ${nm.join(", ")}`:""}${iss.vac?`${iss.sus?"; ":" — "}${iss.vac} vazio(s)`:""}. Corrige na Tática.</div>`;})()}
@@ -1087,6 +1089,7 @@ function openClubSquad(gid){
       <span class="muted" style="font-size:18px">›</span></div>`).join("");
   mo.innerHTML=`<div class="box"><button class="close" id="cClose">✕</button>
     <div class="row" style="gap:8px;margin-bottom:6px">${swatch(club,true)}<div style="font-weight:800;font-size:16px">${club.name}</div></div>
+    ${(club.coach||estadioOf(club))?`<div class="muted" style="font-size:12px;margin-bottom:6px">${[club.coach?"👔 "+escHtml(club.coach):"",estadioOf(club)?"🏟️ "+escHtml(estadioOf(club)):""].filter(Boolean).join(" · ")}</div>`:""}
     <div class="muted" style="font-size:12px;margin-bottom:8px">${club.squad.length} jogadores${negotiable?" · toca num jogador para ver ficha e propor":" · (não é da tua divisão — só consulta)"}</div>
     <div class="plist">${rows}</div></div>`;
   document.body.appendChild(mo);
@@ -1359,7 +1362,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
     <div id="liveTL"><i id="liveTLfill"></i></div>
     <div id="liveMom"><i id="liveMomH"></i><i id="liveMomA"></i></div>
     <div id="liveField" class="livefield"></div>
-    <div class="livecomment" id="liveComment">Apito inicial — rola a bola!</div>
+    <div class="livecomment" id="liveComment">${st.venue?"🏟️ "+escHtml(st.venue)+" · ":""}Apito inicial — rola a bola!</div>
     <div id="liveAnim" style="margin:4px 0" hidden></div>
     <div class="livestats" id="liveStats">
       <div class="statline"><b id="posH">50%</b><span class="lbl">Posse</span><b id="posA">50%</b></div>
@@ -1633,7 +1636,7 @@ function animateMatch(st, userClub, userLine, onFinish, cupPens){
   if(typeof showWalkout==="function"&&_wBox&&animOn()){                 // entrada em campo (~3s, toca para saltar)
     pauseUntil=Date.now()+60000;
     const big=isDerby(home.gid,away.gid)||Math.random()<0.15;
-    showWalkout(_wBox,{home:{c1:home.c1,c2:home.c2,short:home.short},away:{c1:away.c1,c2:away.c2,short:away.short},env:Object.assign({},st.pitch||{},{tier:home.tier}),tifo:big,label:(st.compLabel||""),onDone:kickoff});
+    showWalkout(_wBox,{home:{c1:home.c1,c2:home.c2,short:home.short},away:{c1:away.c1,c2:away.c2,short:away.short},env:Object.assign({},st.pitch||{},{tier:home.tier}),tifo:big,label:(st.compLabel||""),venue:(st.venue||""),onDone:kickoff});
   } else kickoff();
   if(userSide && G.capMood && G.capMood.protest){                         // protesto raro: 1º minuto quase parados
     liveApplyTalk(st,-0.25,2); G.capMood.protest=false; try{save();}catch(e){}
@@ -1728,6 +1731,7 @@ function openPreMatch(next, startFn){
   const refCrew=(typeof assignMatchRef==="function")?assignMatchRef():null;
   const _homeClub=(next.home?c:opp);
   const matchPitch=(typeof assignMatchPitch==="function")?assignMatchPitch(_homeClub):null;
+  const venue=(next.cup&&cupRoundName()==="Final")?"":estadioOf(_homeClub);      // final da Taça: campo neutro
   const myLine=availableLineup(c,G.lineup,G.formation), oppLine=aiPickLineup(opp,"4-4-2");
   const myS=teamStrength(c,myLine,G.formation,G.mentality), opS=teamStrength(opp,oppLine,"4-4-2","Equilibrado");
   const fav=favTier(myS.overall,opS.overall), form=clubRecentForm(opp,5);
@@ -1746,7 +1750,7 @@ function openPreMatch(next, startFn){
     <div class="scorebug"><div class="t">${clubTag(c)}</div><div class="sc" style="font-size:15px">VS</div><div class="t a">${clubTag(opp)}</div></div>
     <div class="muted center" style="font-size:12px;margin-bottom:8px">${opp.name}${oppPos?" · "+oppPos+"º":""}${opp.coach?" · 👔 "+opp.coach:""} · forma: ${fmtForm(form)}</div>
     ${refCrew?`<div class="muted center" style="font-size:11px;margin:-4px 0 8px">🧑‍⚖️ Árbitro: <b>${refCrew.n}</b>${refCrew.fama?` <span style="color:var(--accent)">(${refCrew.fama})</span>`:""} · 🚩 ${refCrew.assist.map(a=>a.n).join(", ")}</div>`:""}
-    ${matchPitch?`<div class="muted center" style="font-size:11px;margin:-4px 0 8px">🌱 Campo: <b>${matchPitch.label}</b> · ${matchPitch.night?"🌙 Noite":(matchPitch.clima==="chuva"?"🌧️ Chuva":(matchPitch.clima==="nublado"?"⛅ Nublado":"☀️ Sol"))}</div>`:""}
+    ${matchPitch?`<div class="muted center" style="font-size:11px;margin:-4px 0 8px">${venue?`🏟️ <b>${escHtml(venue)}</b><br>`:""}🌱 ${venue?"Piso":"Campo"}: <b>${matchPitch.label}</b> · ${matchPitch.night?"🌙 Noite":(matchPitch.clima==="chuva"?"🌧️ Chuva":(matchPitch.clima==="nublado"?"⛅ Nublado":"☀️ Sol"))}</div>`:""}
     <div class="card" style="padding:9px;margin-bottom:8px">
       ${bar("Ataque",Math.round(myS.atk),Math.round(opS.atk))}${bar("Meio-campo",Math.round(myS.mid),Math.round(opS.mid))}${bar("Defesa",Math.round(myS.def),Math.round(opS.def))}
       <div class="center" style="font-size:11px;margin-top:5px"><b>${favTxt}</b> · <span style="color:var(--green2)">tu</span> vs <span style="color:var(--red)">eles</span></div></div>
@@ -1777,6 +1781,7 @@ function playMatchAnimated(talkBoost){
     hForm:next.home?G.formation:"4-4-2", aForm:next.home?"4-4-2":G.formation,
     hMent:next.home?G.mentality:"Equilibrado", aMent:next.home?"Equilibrado":G.mentality});
   st.compLabel=myDivObj().name+" · Jornada "+(myDivObj().week+1);
+  st.venue=estadioOf(home);
   if(talkBoost)liveApplyTalk(st, talkBoost, 35);   // efeito da conversa de pré-jogo na 1ª parte
   animateMatch(st,c,myLine,(r)=>{ playWeek(r); }, null);
 }
@@ -1797,6 +1802,7 @@ function playCupTie(){
     hForm:userIsA?G.formation:"4-4-2", aForm:userIsA?"4-4-2":G.formation,
     hMent:userIsA?G.mentality:"Equilibrado", aMent:userIsA?"Equilibrado":G.mentality});
   st.compLabel="Taça";
+  st.venue=cupRoundName()==="Final"?"":estadioOf(ca);
   const perPlayer=(r)=>{ const played=r.userAppeared||userLine; rateUserMatch(c,played,r,userIsA); updateForm(c,played); updateChem(userLine); trainTick(c,played); updateMorale(c,played,userIsA?r.hg:r.ag,userIsA?r.ag:r.hg); };
   const settle=(r)=>{ perPlayer(r); const w=r.hg>r.ag?aShort:bShort; cupAdvanceRound({sa:r.hg,sb:r.ag,w,pens:false,et:r.hadET}); const how=r.hadET?" no prolongamento":""; toast(w===ms?("Passaste"+how+"!"):("Eliminado da Taça"+how)); };
   const pens=(matchMo,r)=>{ perPlayer(r);

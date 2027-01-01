@@ -79,36 +79,7 @@ const GAME_DATA = {
      - Se o ficheiro faltar, o jogo volta automaticamente às cores (não fica vazio).
      Exemplo (o ficheiro de exemplo já existe em crests/exemplo.svg):
        "Cachapuz WLS": "crests/exemplo.svg" */
-  crests: {
-    // "Cachapuz WLS": "crests/cachapuz.svg",
-    // "CD Maximinense": "crests/maximinense.png"
-    "AD Oliveirense": "crests/AD_Oliveirense.png",
-    "Sequeirense FC": "crests/Sequeirense_FC.png",
-	"ACRD Arsenal Crespos": "crests/ArsenalCrespos.png",
-	"GD Serzedelo": "crests/GD_Serzedelo.png",
-	"CDC Viatodos": "crests/CDC_Viatodos.png",
-	"Realense FC": "crests/Realense_FC.png",
-	"GDU Torcatense": "crests/GDU_Torcatense.png",
-	"GDU Torcatense \"B\"": "crests/GDU_Torcatense.png",
-	"ACDR Oleiros": "crests/ACDR_Oleiros.png",
-	"GD Adaúfe": "crests/GD_Adaufe.png",
-	"Soarense SC": "crests/Soarense_SC.png",
-	"GD Gemeos": "crests/GD_Gemeos.png",
-	"FC Prazins Corvite": "crests/FC_Prazins_Corvite.png",
-	"GDC Serafão": "crests/GDC_Serafão.png",
-	"GCD Águias Negras Tabuadelo": "crests/GCD_Aguias_Negras_Tabuadelo.png",
-	"FC Roriz": "crests/FC_Roriz.png",
-	"Antas FC": "crests/Antas_FC.png",
-	"ATL Cabeceirense": "crests/ATL_Cabeceirense.png",
-	"AD Esposende": "crests/AD_Esposende.png",
-	"Os Regadinhas": "crests/Os_Regadinhas.png",
-	"GD Figueiredo": "crests/GD_Figueiredo.png",
-	"MJ Póvoa": "crests/MJ_Povoa.png",
-	"GD Guisande": "crests/GD_Guisande.png",
-	"CD Maximinense": "crests/Maximinense.png",
-	"Os Sandinenses GDRC": "crests/Os_Sandinenses.png"
-	
-  },
+  crests: {},      // passaram para o plantel.js (edita-os com tools/editor-plantel.html)
 
   /* ---- TREINADORES (nome do treinador e adjuntos por clube) ----
      A chave é o NOME EXATO do clube (tal como aparece no jogo), igual aos emblemas.
@@ -117,17 +88,7 @@ const GAME_DATA = {
        • nome + adjuntos          →   "GD Gemeos": { n:"Zé Manel", adjuntos:["Chico", "Toni"] }
      Quem NÃO estiver aqui recebe um nome gerado automaticamente.
      A tua equipa usa sempre o teu nome de treinador (o que escreveste ao começar). */
-  treinadores: {
-    // "GD Gemeos": "Nome do Treinador",
-    // "FC Prazins Corvite": { n:"Nome do Treinador", adjuntos:["Adjunto 1", "Adjunto 2"] }
-	"FC Prazins Corvite": { n:"Adriano Araújo", adjuntos:["Miguel Oliveira", "Marcos Pereira"] },
-	"ATL Cabeceirense": { n:"Zé Rui Moreira", adjuntos:["Zé Henrique", "Nuno Costa", "Filipe Coelho", "Bernardino Salsinha"] },
-	"AD Esposende": { n:"Paulo Pereira", adjuntos:["Mario Souto", "Daniel Vale", "Patrício Neves"] },
-	"MJ Póvoa": {n:"Tita", adjuntos:["Hugo Fernandes"] },
-	"GD Guisande": {n:"Fábio Ferreira", adjuntos:["João Ferreira"] },
-	"CD Maximinense": {n:"Tiago Cerqueira", adjuntos:["João Costa", "Tiago Teixeira"] },
-	"Os Sandinenses GDRC": {n:"José Faria", adjuntos:["José Ribeiro", "Tiago Silva", "Vítor Machado", "André Maçaira"] }
-  },
+  treinadores: {}, // passaram para o plantel.js (edita-os com tools/editor-plantel.html)
 
   /* ---- ÓRGÃOS DE COMUNICAÇÃO (conferências de imprensa) ----
      Nas conferências, cada pergunta é feita por um órgão (com logótipo + nome).

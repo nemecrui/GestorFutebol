@@ -775,6 +775,8 @@ function _assignCampo(def, tier){
   if(tier!=null&&tier>=2){ if(r<0.18)return "pelado"; if(r<0.52)return "relva_gasta"; return "relva"; }
   return r<0.38?"relva_gasta":"relva";
 }
+/* nome do campo/estádio do clube (GAME_DATA.estadios no plantel.js, por NOME EXATO); "" se não houver */
+function estadioOf(cl){ try{ const E=(typeof CFG!=="undefined"&&CFG)?CFG.estadios:null; return String((E&&cl&&E[cl.name])||"").trim(); }catch(e){ return ""; } }
 function _rollClima(){ const r=Math.random(); return r<0.62?"sol":(r<0.82?"nublado":"chuva"); }
 function _effSurface(campo,clima){ campo=campo||"relva"; if(clima==="chuva")return campo==="pelado"?"pelado_molhado":"enlameado"; return campo; }
 function _mkPitch(campo){ const clima=_rollClima(); const eff=_effSurface(campo,clima); const s=PITCH_SURF[eff]||PITCH_SURF.relva;
@@ -2650,12 +2652,13 @@ function queueCelebrate(kind,title,sub){ if(!G.celebrate)G.celebrate=[]; G.celeb
 function ensureCoach(){ if(!G.coach)G.coach={xp:0,level:1,points:0,perks:{},nn:[]}; if(!G.coach.perks)G.coach.perks={}; if(!G.coach.nn)G.coach.nn=[]; return G.coach; }
 function ensureSupport(){ if(!G.support){ const o=(typeof me==="function"&&me())?me().objective:null; const base=o?clamp(Math.round(50+((o.baseConf||55)-55)/2),30,68):50; G.support={approval:base}; } if(typeof G.support.approval!=="number")G.support.approval=50; return G.support; }
 function ensureCoaches(){                                          // nomes de treinador + adjuntos para todas as equipas
-  const OV=(typeof CFG!=="undefined"&&CFG&&CFG.treinadores)?CFG.treinadores:null;   // override do data.js (por NOME EXATO do clube)
+  const OV=(typeof CFG!=="undefined"&&CFG&&CFG.treinadores)?CFG.treinadores:null;   // override do plantel.js (por NOME EXATO do clube)
   (G.divisions||[]).forEach(d=>(d.clubs||[]).forEach(c=>{
     const ov=OV?OV[c.name]:null;
-    if(!G.fired&&G.divisions[G.myDiv]===d&&c.id===G.myId){ if(G.manager&&G.manager.name)c.coach=G.manager.name; else if(!c.coach)c.coach=randName(); }
+    if(!G.fired&&G.divisions[G.myDiv]===d&&c.id===G.myId){ if(G.manager&&G.manager.name)c.coach=G.manager.name; else if(!c.coach)c.coach=randName();
+      if(ov&&ov.adjuntos&&ov.adjuntos.length)c.assistants=ov.adjuntos.slice(0,5); }      // no teu clube ficam os adjuntos reais
     else if(ov&&!c.coachOut){ const nm=(typeof ov==="string")?ov:ov.n; if(nm)c.coach=nm;
-      if(ov.adjuntos&&ov.adjuntos.length)c.assistants=ov.adjuntos.slice(0,2); }
+      if(ov.adjuntos&&ov.adjuntos.length)c.assistants=ov.adjuntos.slice(0,5); if(!c.coach)c.coach=randName(); }
     else if(!c.coach)c.coach=randName();
     if(!c.assistants||!c.assistants.length)c.assistants=[randName(), randName()];
   }));

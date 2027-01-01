@@ -1505,7 +1505,8 @@ function showWalkout(host,o){
     <g class="actB"></g>${rail}<g class="actF"></g>
     <g class="chyron" opacity="0"><rect x="96" y="4" width="240" height="22" rx="5" fill="#0b1020" stroke="#334155"/>
       <rect x="96" y="4" width="8" height="22" fill="${hk.c1}"/><rect x="328" y="4" width="8" height="22" fill="${ak.c1}"/>
-      <text x="216" y="19" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="10.5" fill="#fff">${esc(o.home&&o.home.short)}  vs  ${esc(o.away&&o.away.short)}${o.label?"  ·  "+esc(o.label):""}</text></g>
+      <text x="216" y="19" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="10.5" fill="#fff">${esc(o.home&&o.home.short)}  vs  ${esc(o.away&&o.away.short)}${o.label?"  ·  "+esc(o.label):""}</text>
+      ${o.venue?`<rect x="126" y="27" width="180" height="14" rx="4" fill="#0b1020" opacity=".9"/><text x="216" y="37.2" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="8.5" fill="#f2c200"${String(o.venue).length>36?' textLength="172" lengthAdjust="spacingAndGlyphs"':""}>${esc(o.venue)}</text>`:""}</g>
     <text x="354" y="195" text-anchor="end" font-family="Arial,sans-serif" font-weight="700" font-size="8" fill="#fff" opacity=".75">toca para saltar ›</text>
   </svg>`;
   const svg=box.querySelector("svg"), actB=svg.querySelector(".actB"), actF=svg.querySelector(".actF"), rows=[...svg.querySelectorAll(".wcr")], tfs=[...svg.querySelectorAll(".tf")], chy=svg.querySelector(".chyron"), door=svg.querySelector(".door");
