@@ -701,7 +701,7 @@ GAME_DATA.campos = Object.assign({}, GAME_DATA.campos, {
   "Mota FC": "sintetico",
   "GD S. Tiago Pinheiro": "pelado",
   "Cachapuz WLS": "pelado",
-  "GDR Trandeiras": "sintetico",
+  "GDR Trandeiras": "pelado",
   "Soarense SC": "sintetico",
   "Os Regadinhas": "sintetico",
   "Ribeirão FC": "relva"
